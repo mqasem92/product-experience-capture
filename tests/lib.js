@@ -16,11 +16,11 @@ async function serve(routes) {
   return { url: 'http://127.0.0.1:' + server.address().port, port: server.address().port, close: () => new Promise(r => { server.closeAllConnections(); server.close(r); }) };
 }
 
-async function launch({ viewport = { width: 1440, height: 900 } } = {}) {
+async function launch({ viewport = { width: 1440, height: 900 }, realManifest = false, sites = ['<all_urls>'] } = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pxc-test-')), ext = path.join(tmp, 'ext');
   fs.cpSync(path.join(ROOT, 'extension'), ext, { recursive: true });
   // permission prompts cannot be answered by a test: access is granted in the test copy only
-  const mf = path.join(ext, 'manifest.json'), m = JSON.parse(fs.readFileSync(mf, 'utf8')); m.host_permissions = ['<all_urls>']; delete m.optional_host_permissions; fs.writeFileSync(mf, JSON.stringify(m));
+  const mf = path.join(ext, 'manifest.json'), m = JSON.parse(fs.readFileSync(mf, 'utf8')); if (!realManifest) { m.host_permissions = sites; delete m.optional_host_permissions; } fs.writeFileSync(mf, JSON.stringify(m));
   const ctx = await chromium.launchPersistentContext(path.join(tmp, 'profile'), { channel: 'chromium', headless: true, viewport, args: ['--disable-extensions-except=' + ext, '--load-extension=' + ext] });
   let sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
   const X = {
