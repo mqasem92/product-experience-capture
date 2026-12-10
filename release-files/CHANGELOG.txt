@@ -1,5 +1,13 @@
 CHANGES
 
+0.3.2
+- The preview shows where each screen was clicked, in blue. Recordings made before show the
+  clicked element; new ones also show the exact point.
+- Mark focus again on the same screen: your marks are shown again and the numbers go on. Click a
+  number, or a marked element, to change its note or delete it.
+- Start a new recording, or continue an existing one chosen from a list, in the extension's window.
+- The toolbar's tooltips show your keyboard shortcuts.
+
 0.3.1
 - Saving a file checks first that nothing is missing. Files still being collected are waited for;
   if icons or images come from a site that is not allowed yet, you choose: "Allow and save" or

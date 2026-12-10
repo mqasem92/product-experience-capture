@@ -44,6 +44,7 @@ export async function journey(all, marks = [], tree = async () => null) {
     if (drop) { list.splice(i, 2, { ...w, ids: [...v.ids, ...w.ids], marks: [...v.marks, ...w.marks], changes: changesOf(v.changes, w.changes), ...(v.resumed ? { resumed: true } : {}) }); if (i) i--; } else i++;
   }
   const last = list.at(-1); if (last && ['pause', 'switch'].includes(last.kind)) last.kind = 'final';
+  for (const v of list) if (v !== last && v.kind === 'final') v.kind = 'pause';      // the recording ended here, and was continued later
   const tabs = [];
   return list.map((v, i) => {
     const p = list[i - 1]; if (!tabs.includes(v.tab)) tabs.push(v.tab);

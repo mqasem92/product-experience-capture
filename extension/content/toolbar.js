@@ -61,13 +61,14 @@
     const p = s === 'paused', now = make('span', 'now', time()), t = make('span', 't', make('i', p ? 'pz' : 'dot'), now, make('span', 'n', String(bar.screens)));
     t.setAttribute('aria-label', (p ? 'Paused, ' : 'Recording, ') + bar.screens + ' screens');
     if (at.mini) return ['mini', button('expand', '', '', t)];
-    return ['', t, b('capture', 'capture', 'Capture this screen', '', p), b('mark', 'focus', 'Mark focus', 'focus', p), b(p ? 'resume' : 'pause', p ? 'resume' : 'pause', p ? 'Resume' : 'Pause'), b('stop', 'stop', 'Stop', 'stop'), make('span', 'sep'), b('mini', 'minimize', 'Minimize'), b('hide', 'hide', 'Hide')];
+    const tip = (label, key) => label + (bar.keys && bar.keys[key] ? ' (' + bar.keys[key] + ')' : '');
+    return ['', t, b('capture', 'capture', tip('Capture this screen', 'capture'), '', p), b('mark', 'focus', tip('Mark focus', 'mark'), 'focus', p), b(p ? 'resume' : 'pause', p ? 'resume' : 'pause', tip(p ? 'Resume' : 'Pause', 'pause')), b('stop', 'stop', 'Stop', 'stop'), make('span', 'sep'), b('mini', 'minimize', 'Minimize'), b('hide', 'hide', 'Hide')];
   }
   function draw() {
     if (!wanted()) { if (host) host.remove(); drawn = ''; return; }
     if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', draw, { once: true }); return; }
     mount();
-    const dark = set.theme === 'dark' || set.theme !== 'light' && darkQuery.matches, key = JSON.stringify([bar.state, bar.screens, bar.files && bar.state === 'saving', at.mini, dark]);
+    const dark = set.theme === 'dark' || set.theme !== 'light' && darkQuery.matches, key = JSON.stringify([bar.state, bar.screens, bar.files && bar.state === 'saving', at.mini, dark, bar.keys]);
     if (key !== drawn) {
       const more = drawn && bar.state === 'recording' && box.dataset.n !== String(bar.screens);
       const [cls, ...kids] = content(); box.className = 'b ' + cls + (dark ? ' dark' : ''); box.replaceChildren(...kids); box.dataset.n = bar.screens; drawn = key;

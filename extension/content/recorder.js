@@ -102,7 +102,10 @@
       shot, sheets, refs, inline: shot.inline, limits: shot.limits, loaded: loaded.splice(0), changes: flush(), nodes: shot.nodes, stats: shot.stats, ms: { serialize: shot.ms, total: shot.ms + performance.now() - t1 } });
     return { id, at: performance.now(), shot };
   }
-  function confirm(snap, kind, action) { if (!snap || snap.done) return; snap.done = true; if (kind === 'action') { lastConfirmed = { el: action && action.el, at: performance.now() }; newsLeft = 3; } if (action) delete action.el; send({ t: 'confirm', id: snap.id, kind, action }); }
+  // where a press landed, in the page's own pixels; a frame's own pixels would not be the screen's
+  const spot = p => p && p.x !== undefined && window === window.top ? { at: [Math.round(p.x), Math.round(p.y)] } : {};
+  let actions = 0;
+  function confirm(snap, kind, action) { if (!snap || snap.done) return; snap.done = true; if (kind === 'action') { actions++; lastConfirmed = { el: action && action.el, at: performance.now() }; newsLeft = 3; } if (action) delete action.el; send({ t: 'confirm', id: snap.id, kind, action }); }
   // ---- messages that disappear: an alert, status or toast that shows up after an action is captured, and belongs to the
   // journey if it is gone before the next screen is (if it is still there, that screen shows it) ----
   const LIVE = '[role=alert],[role=status],[aria-live=assertive],[aria-live=polite],[class*="toast" i],[class*="snackbar" i]', WAITING = /^(loading|please wait|saving|processing|searching|updating)\b/i;
@@ -151,7 +154,7 @@
       pending.up = true;
       // no click follows a drag, nor a press whose target the page replaced or removed
       const p = pending, drag = Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10;
-      setTimeout(() => { if (!p.done) judge(p, drag ? { type: 'drag', target: p.desc, to: [e.clientX, e.clientY], el: p.el } : { type: 'click', target: p.desc, el: p.el }, drag ? 'drag without effect' : 'press without effect'); }, 60);
+      setTimeout(() => { if (!p.done) judge(p, drag ? { type: 'drag', target: p.desc, to: [e.clientX, e.clientY], el: p.el } : { type: 'click', target: p.desc, ...spot(p), el: p.el }, drag ? 'drag without effect' : 'press without effect'); }, 60);
     },
     click(e) {
       if (!e.isTrusted) return;
@@ -159,9 +162,9 @@
       let snap = pending, desc;
       if (snap && snap.done && performance.now() - snap.at < 1500 && e.detail !== 0) return;       // a label's second click on its own control
       if (e.detail === 0 && keyed && !keyed.done && performance.now() - keyed.at < 1500) { snap = keyed; desc = describe(el); }   // Enter or Space on a control
-      if (!snap || snap.done) { if (e.detail === 0 && keyed && keyed.done) return; snap = take('click'); }
+      if (!snap || snap.done) { if (e.detail === 0 && keyed && keyed.done) return; snap = take('click'); if (e.detail) { snap.x = e.clientX; snap.y = e.clientY; } }
       desc = snap.desc || desc || describe(el);
-      const action = { type: snap === keyed ? 'key' : 'click', ...(snap === keyed ? { key: keyed.key } : {}), target: desc, el };
+      const action = { type: snap === keyed ? 'key' : 'click', ...(snap === keyed ? { key: keyed.key } : spot(snap)), target: desc, el };
       if (desc.control) confirm(snap, 'action', action); else judge(snap, action, 'click on an empty area');
     },
     keydown(e) {
@@ -180,7 +183,7 @@
       else setTimeout(() => { if (!snap.done) judge(snap, action, 'key without effect'); }, 0);
     },
     // the page leaves while an action on a control is still unconfirmed: that action caused it
-    pagehide() { const p = [pending, keyed].find(x => x && !x.done && x.desc && x.desc.control && performance.now() - x.at < 1500); if (p) confirm(p, 'action', { type: p === keyed ? 'key' : 'click', ...(p === keyed ? { key: p.key } : {}), target: p.desc, el: p.el }); flushOutbox(); },
+    pagehide() { const p = [pending, keyed].find(x => x && !x.done && x.desc && x.desc.control && performance.now() - x.at < 1500); if (p) confirm(p, 'action', { type: p === keyed ? 'key' : 'click', ...(p === keyed ? { key: p.key } : spot(p)), target: p.desc, el: p.el }); flushOutbox(); },
     focusin(e) { noteField(targetOf(e)); },
     beforeinput(e) {
       // a field reached without a click (Tab, script): its first edit opens the entry
@@ -195,7 +198,7 @@
     change(e) {
       const el = targetOf(e); noteChange(el);
       // a native list shows no click: the snapshot from when it was opened belongs to this choice
-      if (el && el.localName === 'select') { const snap = [pending, keyed].find(p => p && !p.done && p.el === el); if (snap) confirm(snap, 'action', { type: 'select', target: snap.desc, el }); }
+      if (el && el.localName === 'select') { const snap = [pending, keyed].find(p => p && !p.done && p.el === el); if (snap) confirm(snap, 'action', { type: 'select', target: snap.desc, ...spot(snap), el }); }
     },
   };
 
@@ -235,14 +238,14 @@
   }
   function stop() { active = false; observer.disconnect(); watched = []; if (PXC.marker) PXC.marker.close(); for (const [k, f] of Object.entries(on)) if (f.guard) window.removeEventListener(k, f.guard, { capture: true }); }
 
-  PXC.recorder = { start, stop, take, confirm, send, describe, hold: on => { held = on; pending = keyed = null; } };   // for content/marker.js
+  PXC.recorder = { start, stop, take, confirm, send, describe, get actions() { return actions; }, hold: on => { held = on; pending = keyed = null; } };   // for content/marker.js
   chrome.runtime.onMessage.addListener((m, _s, reply) => {
     if (m.to !== 'page') return;
-    if (m.t === 'start') { start(m); reply(true); }
+    if (m.t === 'start') { PXC.rec = m.rec; start(m); reply(true); }
     else if (m.t === 'stop') { stop(); reply(true); }
     else if (m.t === 'state' && window === window.top) { if (!active) { reply(null); return; } (m.now ? Promise.resolve(undefined) : settle()).then(s => { const snap = take(m.kind); snap.done = true; send({ t: 'confirm', id: snap.id, kind: m.kind, settle: s }).then(() => reply({ done: true })); }); return true; }
   });
   // listen at once, so no early action is missed; stop if this tab is not being recorded
   start();
-  send({ t: 'hello' }).then(r => { if (!r || !r.recording) stop(); else if (r.initial) initial(); });
+  send({ t: 'hello' }).then(r => { if (r && r.rec) PXC.rec = r.rec; if (!r || !r.recording) stop(); else if (r.initial) initial(); });
 })();

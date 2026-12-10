@@ -18,9 +18,10 @@ its stylesheet with `css: "<key>"`. `manifest.resources[key]` gives the file. A 
 `data-pxc-scroll="x,y"` is a scroll position.
 
 **Visit.** `id`, `state`, `kind` (`action`, `final`, `manual`, `moment` = marked by the author, `outcome` = a message that disappeared,
-`switch` = the screen left for another tab, `pause`), `at`, `tab` (`t1`, `t2`… in order of appearance), `resumed` (there is a gap before it: the recording was paused or continued, or the author removed a screen), `page`, `viewport`, and
+`switch` = the screen left for another tab, `pause` = the screen when the recording was paused, or stopped and continued later), `at`, `tab` (`t1`, `t2`… in order of appearance), `resumed` (there is a gap before it: the recording was paused or continued, or the author removed a screen), `page`, `viewport`, and
 - `action`: `type` (`click`, `enter`, `select`, `key`, `drag`) and `target` (`id`, `control` = the interactive element around it, `shown` = what the user sees when that is transparent, `role`, `name`,
   `selector`, `rect` in CSS pixels). The screen is as it was **before** the action.
+  Since 0.3.2 also `at`: `[x, y]`, where the pointer was pressed, in CSS pixels of the viewport. Absent for keys, inside frames and in older recordings.
 - `observed.navigation`: how this screen was reached from the one before: `load`, `spa` or `tab`. A change of tab is never an action.
 - `observed.changes`: fields that changed since the previous visit, as visible in this screen (`field`, `label`, `before`, `after`; `redacted` for secrets).
 

@@ -68,6 +68,14 @@ function title(r) {
   show(); return box;
 }
 const said = v => words({ kind: v.kind, action: v.action && { ...v.action, name: v.action.target && v.action.target.name } });
+// where the screen was clicked, as recorded: the element (blue outline) and, since 0.3.2, the point. Without evidence: nothing
+function taps(p, doc, a) {
+  if (!a || !a.target || a.target.in_frame || !(a.type === 'click' || a.type === 'select' && a.at)) return [];
+  const t = a.target, r = t.rect, box = id => { const b = id && p.find(doc, String(id)); return b && b.width && b.height ? b : null; }, on = box(t.control || t.id), seen = box(t.shown) || on;
+  // the point is placed within the element it was recorded in, so that it stays on it whatever the preview's size
+  const dot = a.at && (on && r && r[2] && r[3] ? [on.left + (a.at[0] - r[0]) / r[2] * on.width, on.top + (a.at[1] - r[1]) / r[3] * on.height] : a.at.map(n => n * p.scale));
+  return [seen && el('i.tap', { style: `left:${seen.left}px;top:${seen.top}px;width:${seen.width}px;height:${seen.height}px` }), dot && el('i.dot', { style: `left:${dot[0]}px;top:${dot[1]}px` })].filter(Boolean);
+}
 const pick = run(async i => {
   at = i; const v = visits[i], p = preview, buttons = [...document.querySelectorAll('.steps button')];
   buttons.forEach((b, k) => { b.classList.toggle('on', k === i); if (k === i) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); }); buttons[i].scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -82,7 +90,7 @@ const pick = run(async i => {
   const W = Math.max(320, Math.min(document.querySelector('.view').clientWidth - 40, Math.max(320, (innerHeight - 400)) * v.viewport.width / v.viewport.height)), over = document.querySelector('.marks'); over.replaceChildren(); document.querySelector('.frame').style.width = W + 'px';
   const doc = await p.show(v, W); if (!doc || p !== preview) return;
   await new Promise(f => setTimeout(f, 60));
-  over.replaceChildren(...v.marks.map((m, n) => { const b = m.target ? p.find(doc, m.target.id) : { left: 2, top: 2, width: W - 4, height: over.clientHeight - 4 }; return b ? el('span', { style: `left:${b.left}px;top:${b.top}px;width:${b.width}px;height:${b.height}px` }, el('b', null, String(n + 1))) : null; }).filter(Boolean));
+  over.replaceChildren(...taps(p, doc, v.action), ...v.marks.map((m, n) => { const b = m.target ? p.find(doc, m.target.id) : { left: 2, top: 2, width: W - 4, height: over.clientHeight - 4 }; return b ? el('span', { style: `left:${b.left}px;top:${b.top}px;width:${b.width}px;height:${b.height}px` }, el('b', null, String(n + 1))) : null; }).filter(Boolean));
 });
 async function refresh() { gone = await read(); missing = await lost(); await load(); drawList(); if (preview) { preview.close(); preview = null; } draw(); }
 async function removeScreen(v) { for (const id of v.ids) await db.update('visits', [cur, id], x => x && { ...x, removed: true }); await touched(); await refresh(); toast('Screen removed', 'Undo', run(async () => { for (const id of v.ids) await db.update('visits', [cur, id], x => x && { ...x, removed: undefined }); await refresh(); })); }

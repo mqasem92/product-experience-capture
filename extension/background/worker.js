@@ -50,7 +50,7 @@ async function summary(rec, head) {
 async function status() {
   const s = await session(), { last, fresh, toolbar } = await chrome.storage.local.get(['last', 'fresh', 'toolbar']), { pending } = await chrome.storage.session.get('pending');
   const rec = s ? s.rec : last, head = rec && await db.get('recordings', [rec]);
-  const more = { count: (await db.list('recordings')).length, declined: !s && !!pending && Date.now() - pending.at < 300000, name: pending && pending.name || '', hidden: !!(toolbar && toolbar.hidden) };
+  const more = { count: (await db.list('recordings')).length, declined: !s && !!pending && Date.now() - pending.at < 300000, name: pending && pending.name || '', wanted: pending && pending.rec || null, hidden: !!(toolbar && toolbar.hidden) };
   if (!head) return { session: null, ...more };
   return { session: s, ...more, fresh: !s && fresh === rec, where: s ? await place(s) : null, ...await summary(rec, head) };
 }
@@ -67,7 +67,9 @@ async function place(s) {
   return !s.tabs.includes(t.id) ? 'tab' : t.url && inScope(s.scope, t.url) ? 'recorded' : 'site';
 }
 const count = async rec => (await journey(await db.all('visits', rec), await db.all('marks', rec))).length;
-const barOf = async s => ({ state: s.stopping ? 'saving' : s.paused ? 'paused' : 'recording', started: s.started, pausedMs: s.pausedMs, pausedAt: s.pausedAt, screens: await count(s.rec), files: resources ? resources.open : 0 });
+// the shortcuts as the user has them set
+const keysNow = async () => Object.fromEntries((await chrome.commands.getAll()).map(c => [c.name, c.shortcut]));
+const barOf = async s => ({ keys: await keysNow(), state: s.stopping ? 'saving' : s.paused ? 'paused' : 'recording', started: s.started, pausedMs: s.pausedMs, pausedAt: s.pausedAt, screens: await count(s.rec), files: resources ? resources.open : 0 });
 async function bars(s, bar) { if (!s) return; const b = bar || await barOf(s); for (const t of s.tabs) toPage(t, { t: 'bar', bar: b }, { frameId: 0 }); }
 const elapsed = s => (s.paused ? s.pausedAt : Date.now()) - s.started - s.pausedMs;
 let flash = 0;
@@ -149,7 +151,7 @@ export async function include(tabId, origins = []) {
   const before = await session(); if (!before) return null;
   const s = await edit(s => ({ ...s, tabs: [...new Set([...s.tabs, tabId])], scope: [...new Set([...s.scope, ...origins])] }));
   if (origins.length) await register(s.scope);
-  if (!s.paused) { await inject(tabId); await toPage(tabId, { t: 'start', initial: true }); }
+  if (!s.paused) { await inject(tabId); await toPage(tabId, { t: 'start', rec: s.rec, initial: true }); }
   await front(tabId); refresh();
   return s.rec;
 }
@@ -158,6 +160,7 @@ export async function include(tabId, origins = []) {
 let starting = null;   // Chrome's permission event and the popup can both ask for the same start
 export const start = (tabId, opt) => (starting ??= begin(tabId, opt).finally(() => setTimeout(() => { starting = null; }, 500)));
 async function begin(tabId, { reload = false, origins = null, rec: again = null, name = '' } = {}) {
+  if (again && !await db.get('recordings', [again])) throw new Error('that recording no longer exists');
   const tab = await chrome.tabs.get(tabId), url = new URL(tab.url);
   const granted = ((await chrome.permissions.getAll()).origins || []).filter(o => /^(https?|\*):\/\//.test(o) || o === '<all_urls>');
   const scope = origins ? origins : granted;
@@ -169,7 +172,7 @@ async function begin(tabId, { reload = false, origins = null, rec: again = null,
   if (again) await db.update('recordings', [rec], r => ({ ...r, interrupted: false, full: false, saved: null, outdated: undefined, without: undefined, stopped: undefined }));
   else await db.put('recordings', [rec], { rec, title: tab.title, name: tidy(name), host: url.host, started: Date.now(), extension: chrome.runtime.getManifest().version });
   if (reload) await chrome.tabs.reload(tabId);
-  else { await inject(tabId); await toPage(tabId, { t: 'start', initial: true }); }
+  else { await inject(tabId); await toPage(tabId, { t: 'start', rec, initial: true }); }
   refresh();
   return rec;
 }
@@ -185,7 +188,7 @@ export async function resume() {
   const s = await edit(s => s.paused ? { ...s, paused: false, pausedMs: s.pausedMs + Date.now() - s.pausedAt, gap: true } : null); if (!s || s.paused) return null;
   const [t] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
   if (t && s.tabs.includes(t.id)) await edit(x => ({ ...x, current: t.id }));
-  for (const id of s.tabs) { await inject(id).catch(() => {}); await toPage(id, { t: 'start' }); }   // a tab on another site stays out
+  for (const id of s.tabs) { await inject(id).catch(() => {}); await toPage(id, { t: 'start', rec: s.rec }); }   // a tab on another site stays out
   refresh(); return true;
 }
 const recordedTab = async () => { const s = await session(), [t] = await chrome.tabs.query({ active: true, lastFocusedWindow: true }); if (!s) throw new Error('nothing is being recorded'); if (s.paused) throw new Error('the recording is paused'); return t && s.tabs.includes(t.id) ? t.id : s.current; };
@@ -265,14 +268,20 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
     if (m.t === 'do') return null;
     if (s && !s.tabs.includes(sender.tab.id) && s.tabs.includes(sender.tab.openerTabId)) s = await join(sender.tab);
     if (!s || !s.tabs.includes(sender.tab.id) || s.paused || ![sender.url, sender.tab.url].some(u => inScope(s.scope, u))) return { recording: false };
-    if (m.t === 'hello') { refresh(); return { recording: true, initial: sender.frameId === 0 }; }
+    if (m.t === 'hello') { refresh(); return { recording: true, rec: s.rec, initial: sender.frameId === 0 }; }
     return queue(async () => {
       try {
         if (m.t === 'snap') await saveSnap(s, m, sender.tab.id);
         else if (m.t === 'confirm') await confirm(await session() || s, m);
         else if (m.t === 'aside') await setAside(s, m.id, m.reason);
         else if (m.t === 'mark') { await db.put('marks', [s.rec, m.mark.id], { ...m.mark, visit: m.visit }); captured(); }
-        else if (m.t === 'unmark') await db.remove('marks', [s.rec, m.id]);
+        else if (m.t === 'marks') return (await db.all('marks', s.rec)).filter(x => m.ids.includes(x.id)).map(x => ({ id: x.id, note: x.note }));
+        else if (m.t === 'unmark') {
+          await db.remove('marks', [s.rec, m.id]);
+          // a screen kept only for its marks goes when the last of them does
+          const v = m.visit && await db.get('visits', [s.rec, m.visit]); if (v && v.kind === 'moment' && !(await db.all('marks', s.rec)).some(x => x.visit === m.visit)) await setAside(s, m.visit, 'marks removed');
+          refresh();
+        }
         else if (m.t === 'error') await failed(s.rec, m.where, m.message);
       } catch (e) { if (db.isFull(e)) { await halt(s.rec); return { recording: false }; } await failed(s.rec, m.t, String(e && e.message || e)).catch(() => {}); throw e; }
       return true;
