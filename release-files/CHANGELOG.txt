@@ -1,5 +1,11 @@
 CHANGES
 
+0.3.3
+- Tabs you switch to or open now join the recording by themselves, on every site you allowed.
+  Tabs you do not visit stay out. On a site you have not allowed, the extension's window opens
+  and offers to include it. Settings, "Tab recording behavior": choose "Ask before including
+  tabs" for the earlier behavior.
+
 0.3.2
 - The preview shows where each screen was clicked, in blue. Recordings made before show the
   clicked element; new ones also show the exact point.

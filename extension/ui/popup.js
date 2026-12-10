@@ -4,7 +4,7 @@ import { $, ask, el, icon, theme, settings, setSetting, many, mb, clock, when, w
 await theme();
 const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
 let url = null; try { url = new URL(tab.url); } catch { /* no address */ }
-const usable = !!url && /^https?:$/.test(url.protocol), set = await settings();
+let usable = !!url && /^https?:$/.test(url.protocol); const set = await settings();
 const keys = Object.fromEntries((await chrome.commands.getAll()).map(c => [c.name, c.shortcut]));
 const say = t => { $('message').textContent = t; };
 $('library').append(icon('library')); $('settings').append(icon('settings'));
@@ -43,7 +43,8 @@ function view(st) {
     const b = (cls, label, t, ic, key, id, dis) => { const x = button(cls, label, t, ic, key, id); x.disabled = !!dis; return x; };
     return [el('div.row', null, el('span.chip#state', null, el(s.paused ? 'i.pz' : 'i.dot'), s.paused ? 'Paused' : 'Recording'), el('span.time#time')), trail(st),
       el('p.latest', null, s.paused ? 'Nothing is captured until you resume' : st.latest ? 'Latest: ' + words(st.latest) : 'Waiting for your first action'),
-      away ? el('div.note#outside', null, el('b', null, away === 'tab' ? 'This tab isn’t being recorded' : 'This site isn’t being recorded'), url.hostname + (away === 'tab' ? '. New tabs stay out until you add them.' : ' is outside this recording.'), el('br'), button('go', away === 'tab' ? 'Record this tab too' : 'Include this site', () => withAccess('include', { tabId: tab.id, origins: siteAccess(url, false) }), null, null, 'include')) : null,
+      away ? el('div.note#outside', null, el('b', null, away === 'tab' ? 'This tab isn’t being recorded' : 'This site isn’t being recorded'), url.hostname + (away === 'tab' ? '. New tabs stay out until you add them.' : (set.tabs === 'ask' ? ' is outside this recording.' : ' needs your permission first.')), el('br'), button('go', away === 'tab' ? 'Record this tab too' : 'Include this site', () => withAccess('include', { tabId: tab.id, origins: siteAccess(url, false) }), null, null, 'include')) : null,
+      !usable && st.where === 'tab' ? el('div.note#restricted', null, el('b', null, 'This page can’t be recorded'), 'Go on in another tab: the recording continues there.') : null,
       st.warnings.some(w => /^Problem/.test(w)) ? el('div.note', null, el('b', null, 'Something could not be saved'), 'The recording goes on. See Recordings afterwards.') : null,
       facts(st),
       el('div.pair', null, b('gh', 'Capture', async () => { await ask({ t: 'capture' }); say('Screen captured.'); }, 'capture', 'capture', 'capture', off), b('gh focus', 'Mark focus', async () => { await ask({ t: 'mark' }); window.close(); }, 'focus', 'mark', 'mark', off),
@@ -61,6 +62,7 @@ function view(st) {
 let st = null, drawn = '', first = true;
 async function show() {
   try { st = await ask({ t: 'status' }); } catch { return; }
+  if (!url && st.session && st.at) { url = new URL(st.at); usable = true; }      // opened by itself: Chrome does not tell the address then
   if (st.declined && first) { first = false; typed = st.name; if (st.wanted && usable) { chosen = st.wanted; await list(); old = chosen === st.wanted; } } first = false;
   const key = JSON.stringify(st), focus = document.activeElement && document.activeElement.id;
   if (key !== drawn) { drawn = key; document.body.className = !st.session ? '' : st.session.stopping ? 'saving' : st.session.paused ? 'paused' : 'rec'; $('main').replaceChildren(...view(st).filter(Boolean)); if (focus && $(focus)) $(focus).focus(); }

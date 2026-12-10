@@ -3,7 +3,8 @@
  * is acknowledged, and the session itself lives in chrome.storage.session:
  *
  *   { rec, tabs, current, scope, started, paused?, pausedAt?, pausedMs, gap?, stopping? }      (pausedMs starts below zero when a recording is continued)
- *     tabs     the tabs being recorded: the first one, tabs opened from them, and tabs the user adds. Never any other
+ *     tabs     the tabs being recorded: the first one, and those the user visits whose site is allowed (settings.tabs 'auto'),
+ *              or tabs opened from them and tabs the user adds ('ask'). Never any other
  *     current  the recorded tab in front (a change of it is a tab switch)
  *     scope    the sites of this recording (match patterns); pages elsewhere are not recorded, even in a recorded tab
  */
@@ -48,11 +49,12 @@ async function summary(rec, head) {
     warnings: [...(lost ? [lost + ' file' + (lost > 1 ? 's' : '') + ' could not be saved'] : []), ...new Set((head.errors || []).map(e => 'Problem: ' + e.message)), ...new Set(good.flatMap(v => v.limits || []))] };
 }
 async function status() {
+  const front = async () => { const [t] = await chrome.tabs.query({ active: true, lastFocusedWindow: true }), a = t ? await addressOf(t) : ''; return isPage(a) ? new URL(a).origin + '/' : null; };
   const s = await session(), { last, fresh, toolbar } = await chrome.storage.local.get(['last', 'fresh', 'toolbar']), { pending } = await chrome.storage.session.get('pending');
   const rec = s ? s.rec : last, head = rec && await db.get('recordings', [rec]);
   const more = { count: (await db.list('recordings')).length, declined: !s && !!pending && Date.now() - pending.at < 300000, name: pending && pending.name || '', wanted: pending && pending.rec || null, hidden: !!(toolbar && toolbar.hidden) };
   if (!head) return { session: null, ...more };
-  return { session: s, ...more, fresh: !s && fresh === rec, where: s ? await place(s) : null, ...await summary(rec, head) };
+  return { session: s, ...more, fresh: !s && fresh === rec, where: s ? await place(s) : null, at: s ? await front() : null, ...await summary(rec, head) };
 }
 async function recordings() {
   const s = await session(), out = [];
@@ -64,7 +66,9 @@ async function recordings() {
 async function place(s) {
   const [t] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
   if (!t || (t.url || '').startsWith(chrome.runtime.getURL(''))) return 'recorded';
-  return !s.tabs.includes(t.id) ? 'tab' : t.url && inScope(s.scope, t.url) ? 'recorded' : 'site';
+  const address = await addressOf(t), here = s.tabs.includes(t.id);
+  if (here && inScope(s.scope, address)) return 'recorded';
+  return here || (await auto() && !await reachable(s, t, address)) ? (isPage(address) && !!t.incognito === !!s.incognito ? 'site' : 'tab') : 'tab';
 }
 const count = async rec => (await journey(await db.all('visits', rec), await db.all('marks', rec))).length;
 // the shortcuts as the user has them set
@@ -133,10 +137,13 @@ async function leave(s, tabId, kind) {
   if (seen && seen.kind === 'aside' && seen.reason === 'page load') { await db.update('visits', [s.rec, seen.id], v => ({ ...v, kind })); captured(); }
 }
 async function front(tabId) {
+  const s0 = await session(), came = await admit(tabId);
+  const ready = came ? attach(tabId, s0 && s0.rec) : null;
+  if (came && !(await chrome.tabs.get(tabId).catch(() => ({}))).active) return ready;      // left again meanwhile
   let from = null;
   const s = await edit(s => { if (s.paused || s.stopping || s.current === tabId || !s.tabs.includes(tabId)) return null; from = s.current; return { ...s, current: tabId }; });
   if (s && from !== null && from !== tabId) await leave(s, from, 'switch');
-  refresh();
+  await ready; refresh(); notice(tabId);
 }
 // A tab that a page of a recorded tab opened (a link, a pop-up) joins; the click that opened it already leads there, so
 // nothing is left behind. Chrome names every tab's "opener", even that of a new tab the user opens for something else:
@@ -145,6 +152,40 @@ chrome.webNavigation.onCreatedNavigationTarget.addListener(d => { edit(s => s.ta
 async function join(tab) {
   for (let n = 0; n < 5; n++) { const s = await session(); if (!s || (s.born || []).includes(tab.id)) break; await new Promise(r => setTimeout(r, 80)); }
   return edit(s => { if (s.tabs.includes(tab.id) || !(s.born || []).includes(tab.id) || !inScope(s.scope, tab.url)) return null; return { ...s, tabs: [...s.tabs, tab.id], ...(tab.active ? { current: tab.id } : {}) }; });
+}
+
+// ---- tabs that join by themselves: those the user visits, on sites the user allowed ----
+const auto = async () => { const { settings } = await chrome.storage.local.get('settings'); return !settings || settings.tabs !== 'ask'; };
+const isPage = address => /^https?:/.test(address || '');
+// Chrome tells the address of a tab only where access was given; webNavigation tells it everywhere. It is looked at, never kept
+const addressOf = async tab => tab.url || await chrome.webNavigation.getFrame({ tabId: tab.id, frameId: 0 }).then(f => f && f.url || '', () => '');
+const pattern = address => { const u = new URL(address); return u.protocol + '//' + u.hostname + '/*'; };
+const visited = async tab => !!tab && tab.active && (await chrome.windows.getLastFocused().catch(() => ({}))).id === tab.windowId;
+// may this tab be recorded? the same side of the incognito boundary, an ordinary page, a site the user allowed
+async function reachable(s, tab, address) { return !!tab.incognito === !!s.incognito && isPage(address) && (inScope(s.scope, address) || await chrome.permissions.contains({ origins: [pattern(address)] }).catch(() => false)); }
+/** → true when the tab, or its new site, has just become part of the recording */
+async function admit(tabId) {
+  const s = await session(); if (!s || s.paused || s.stopping || !await auto()) return false;
+  const tab = await chrome.tabs.get(tabId).catch(() => null); if (!await visited(tab)) return false;
+  const address = await addressOf(tab); if (s.tabs.includes(tabId) && inScope(s.scope, address) || !await reachable(s, tab, address)) return false;
+  let came = false;
+  const n = await edit(x => { if (x.rec !== s.rec || x.paused || x.stopping) return null; came = true; return { ...x, tabs: [...new Set([...x.tabs, tabId])], scope: inScope(x.scope, address) ? x.scope : [...x.scope, pattern(address)] }; });
+  if (came && n.scope.length !== s.scope.length) await register(n.scope);
+  return came;
+}
+async function attach(tabId, rec) {
+  try { await inject(tabId); await toPage(tabId, { t: 'start', rec, initial: true }); }
+  catch { await edit(x => ({ ...x, tabs: x.tabs.filter(t => t !== tabId) })); }              // a page no extension may enter
+}
+// A site that is not allowed: the extension's window opens by itself and offers to include it, once for each site of a recording
+async function notice(tabId) {
+  const s = await session(); if (!s || s.paused || s.stopping || !await auto()) return;
+  const look = async () => { const tab = await chrome.tabs.get(tabId).catch(() => null), a = tab ? await addressOf(tab) : ''; return isPage(a) && !!tab.incognito === !!s.incognito && await visited(tab) && !await reachable(s, tab, a) ? new URL(a).hostname : null; };
+  const host = await look(); if (!host || (s.told || []).includes(host)) return;
+  await new Promise(r => setTimeout(r, 1200));                                                // passing through, as in a sign-in
+  const now = await session(); if (!now || now.rec !== s.rec || now.paused || (now.told || []).includes(host) || await look() !== host) return;
+  await edit(x => ({ ...x, told: [...(x.told || []), host] }));
+  await chrome.action.openPopup().catch(() => {});                                            // the badge shows "!" in any case
 }
 /** the user adds the tab in front (and its site) to the recording */
 export async function include(tabId, origins = []) {
@@ -163,12 +204,12 @@ async function begin(tabId, { reload = false, origins = null, rec: again = null,
   if (again && !await db.get('recordings', [again])) throw new Error('that recording no longer exists');
   const tab = await chrome.tabs.get(tabId), url = new URL(tab.url);
   const granted = ((await chrome.permissions.getAll()).origins || []).filter(o => /^(https?|\*):\/\//.test(o) || o === '<all_urls>');
-  const scope = origins ? origins : granted;
+  const scope = !origins ? granted : await auto() ? [...new Set([...origins, ...granted])] : origins;
   const rec = again || new Date().toISOString().replace(/[-:.TZ]/g, '').slice(0, 14) + '-' + crypto.randomUUID().slice(0, 4);
   await register(scope);
   const old = again && await db.get('recordings', [again]), { toolbar } = await chrome.storage.local.get('toolbar');
   await chrome.storage.local.set({ last: rec, fresh: null, toolbar: { ...toolbar, hidden: false } }); await setPending(null);
-  await chrome.storage.session.set({ session: { rec, tabs: [tabId], current: tabId, scope: scope.length ? scope : [url.protocol + '//' + url.hostname + '/*'], started: Date.now(), pausedMs: -(old && old.ms || 0), ...(again ? { gap: true } : {}) } });
+  await chrome.storage.session.set({ session: { rec, tabs: [tabId], current: tabId, scope: scope.length ? scope : [url.protocol + '//' + url.hostname + '/*'], incognito: !!tab.incognito, started: Date.now(), pausedMs: -(old && old.ms || 0), ...(again ? { gap: true } : {}) } });
   if (again) await db.update('recordings', [rec], r => ({ ...r, interrupted: false, full: false, saved: null, outdated: undefined, without: undefined, stopped: undefined }));
   else await db.put('recordings', [rec], { rec, title: tab.title, name: tidy(name), host: url.host, started: Date.now(), extension: chrome.runtime.getManifest().version });
   if (reload) await chrome.tabs.reload(tabId);
@@ -189,6 +230,7 @@ export async function resume() {
   const [t] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
   if (t && s.tabs.includes(t.id)) await edit(x => ({ ...x, current: t.id }));
   for (const id of s.tabs) { await inject(id).catch(() => {}); await toPage(id, { t: 'start', rec: s.rec }); }   // a tab on another site stays out
+  if (t) await front(t.id);
   refresh(); return true;
 }
 const recordedTab = async () => { const s = await session(), [t] = await chrome.tabs.query({ active: true, lastFocusedWindow: true }); if (!s) throw new Error('nothing is being recorded'); if (s.paused) throw new Error('the recording is paused'); return t && s.tabs.includes(t.id) ? t.id : s.current; };
@@ -266,7 +308,8 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
     if (m.t === 'do' && s && s.tabs.includes(sender.tab.id)) { const f = { pause, resume, stop }[m.what]; return f ? f() : null; }
     if (m.t === 'do' && /^(save|review)$/.test(m.what)) { const { fresh } = await chrome.storage.local.get('fresh'); if (fresh) await chrome.tabs.create({ url: chrome.runtime.getURL('ui/recordings.html?rec=' + fresh + (m.what === 'save' ? '&save=1' : '')) }); return true; }
     if (m.t === 'do') return null;
-    if (s && !s.tabs.includes(sender.tab.id) && s.tabs.includes(sender.tab.openerTabId)) s = await join(sender.tab);
+    if (s && m.t === 'hello' && await auto()) { if (await admit(sender.tab.id)) { s = await session(); front(sender.tab.id); } }
+    else if (s && !s.tabs.includes(sender.tab.id) && s.tabs.includes(sender.tab.openerTabId) && !await auto()) s = await join(sender.tab);
     if (!s || !s.tabs.includes(sender.tab.id) || s.paused || ![sender.url, sender.tab.url].some(u => inScope(s.scope, u))) return { recording: false };
     if (m.t === 'hello') { refresh(); return { recording: true, rec: s.rec, initial: sender.frameId === 0 }; }
     return queue(async () => {
@@ -299,7 +342,7 @@ const setPending = p => chrome.storage.session.set({ pending: p });
 chrome.permissions.onAdded.addListener(async () => { const { pending: p } = await chrome.storage.session.get('pending'); if (p && Date.now() - p.at < 60000 && await chrome.permissions.contains({ origins: p.origins || [] })) { await setPending(null); await (p.then === 'include' ? include(p.tabId, p.origins) : start(p.tabId, p)); } });
 chrome.tabs.onActivated.addListener(({ tabId }) => { front(tabId); });
 chrome.windows.onFocusChanged.addListener(async w => { if (w === chrome.windows.WINDOW_ID_NONE) return; const [t] = await chrome.tabs.query({ active: true, windowId: w }); if (t) front(t.id); });
-chrome.tabs.onUpdated.addListener((id, c) => { if (c.status) refresh(); });
+chrome.tabs.onUpdated.addListener((id, c, tab) => { if (!c.status) return; refresh(); visited(tab).then(v => { if (v) front(id); }); });
 chrome.tabs.onRemoved.addListener(async id => {
   const s = await session(); if (!s || !s.tabs.includes(id)) return;
   if (!s.paused && s.current === id) await leave(s, id, 'switch');

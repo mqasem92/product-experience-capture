@@ -7,7 +7,7 @@ const html = (title, body) => '<!doctype html><html><head><meta charset="utf-8">
 const wait = ms => new Promise(r => setTimeout(r, ms));
 let X, A, B, id, ext;
 const a = {}, b = {};
-test.before(async () => { A = await serve(a); B = await serve(b); X = await launch(); id = await X.sw.evaluate(() => chrome.runtime.id); ext = await X.ctx.newPage(); await ext.goto('chrome-extension://' + id + '/ui/report.html'); });
+test.before(async () => { A = await serve(a); B = await serve(b); X = await launch(); id = await X.sw.evaluate(async () => { await chrome.storage.local.set({ settings: { tabs: 'ask' } }); return chrome.runtime.id; });   /* tabs are added by the user here: tabs.test.js has the other way */ ext = await X.ctx.newPage(); await ext.goto('chrome-extension://' + id + '/ui/report.html'); });
 test.after(async () => { await X.close(); await A.close(); await B.close(); });
 // the package of a recording, opened as the reader opens it
 async function pack(rec) {

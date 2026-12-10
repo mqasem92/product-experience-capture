@@ -23,6 +23,8 @@ RECORD
       Mark focus  points at what matters; a note is optional. Open it again on the same screen
                   to change or delete marks: click a number
       Pause, Stop
+   Tabs you switch to are recorded too, if you allowed their site (Settings lists the sites).
+   Pause, or choose "Ask before including tabs" in Settings, when that is not wanted.
    Menus that close when the pointer leaves them: use the keyboard.
       Ctrl+Shift+1 mark focus, Ctrl+Shift+2 capture, Ctrl+Shift+3 pause or resume
    To add to an earlier recording, choose "Continue existing" before starting.

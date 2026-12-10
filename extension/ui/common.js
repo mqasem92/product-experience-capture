@@ -1,5 +1,5 @@
 /** Shared by the extension's pages: the theme, settings, icons, small builders and wording. */
-export const DEFAULTS = { reload: true, related: true, toolbar: true, theme: 'light' };
+export const DEFAULTS = { reload: true, related: true, toolbar: true, tabs: 'auto', theme: 'light' };
 export const settings = async () => ({ ...DEFAULTS, ...(await chrome.storage.local.get('settings')).settings });
 export const setSetting = async (k, v) => { await chrome.storage.local.set({ settings: { ...await settings(), [k]: v } }); };
 
