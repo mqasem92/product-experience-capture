@@ -2,7 +2,9 @@
 /sandbox/
 # recordings and test output are private or derived
 *.pxcap
+!/integration/sample.pxcap
 /tests/.out/
 node_modules/
 Thumbs.db
 desktop.ini
+/release/

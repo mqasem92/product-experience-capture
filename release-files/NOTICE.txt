@@ -1,0 +1,10 @@
+NOTICE
+
+Product Experience Capture contains no third-party code, fonts or libraries.
+
+The way screens are captured was informed by the trace snapshotter of Playwright
+(https://github.com/microsoft/playwright, Copyright Microsoft Corporation, Apache License 2.0).
+The code of this extension was written for it.
+
+Product names that appear on recorded screens belong to their owners. This extension is
+independent: it is not made, endorsed or supported by the makers of the products it records.

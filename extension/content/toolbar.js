@@ -57,7 +57,7 @@
     const s = bar.state, b = (act, name, tip, cls = '', off = false) => button(act, 'ic ' + cls + (off ? ' off' : ''), tip, icon(name));
     if (s === 'full') return ['card', make('span', '', 'Recording stopped: no space left', make('small', '', 'What you recorded is safe.')), b('dismiss', 'hide', 'Close')];
     if (s === 'saving') return ['card', make('span', 'spin'), make('span', '', bar.files ? 'Saving ' + bar.files + (bar.files === 1 ? ' file' : ' files') : 'Saving')];
-    if (s === 'done') return ['card', make('span', '', 'Recording ready', make('small', '', bar.screens + (bar.screens === 1 ? ' screen, ' : ' screens, ') + (bar.bytes / 1e6).toFixed(1) + ' MB')), button('save', 'go', '', 'Save file'), button('review', 'w', '', 'Review'), b('dismiss', 'hide', 'Close')];
+    if (s === 'done') return ['card', make('span', '', 'Recording ready', make('small', '', bar.screens + (bar.screens === 1 ? ' screen, ' : ' screens, ') + Math.max(0.1, bar.bytes / 1e6).toFixed(1) + ' MB')), button('save', 'go', '', 'Save file'), button('review', 'w', '', 'Review'), b('dismiss', 'hide', 'Close')];
     const p = s === 'paused', now = make('span', 'now', time()), t = make('span', 't', make('i', p ? 'pz' : 'dot'), now, make('span', 'n', String(bar.screens)));
     t.setAttribute('aria-label', (p ? 'Paused, ' : 'Recording, ') + bar.screens + ' screens');
     if (at.mini) return ['mini', button('expand', '', '', t)];

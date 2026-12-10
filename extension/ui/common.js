@@ -21,7 +21,7 @@ export function el(spec, props, ...kids) {
   e.append(...kids.flat().filter(x => x !== null && x !== undefined && x !== false)); return e;
 }
 export const many = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
-export const mb = n => (n / 1e6).toFixed(n < 1e8 ? 1 : 0);
+export const mb = n => (n ? Math.max(0.1, n / 1e6) : 0).toFixed(n < 1e8 ? 1 : 0);
 export const clock = ms => { const n = Math.max(0, Math.floor(ms / 1000)); return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0'); };
 export function when(at) { const d = new Date(at), days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 864e5), t = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); return (days === 0 ? 'Today' : days === 1 ? 'Yesterday' : d.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })) + ', ' + t; }
 /** what led on from a screen, in words: { kind, action: { type, key, name } } */

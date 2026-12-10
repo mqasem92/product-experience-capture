@@ -1,0 +1,18 @@
+CHANGES
+
+0.3.0
+- New interface: one state at a time in the extension's window, light and dark.
+- Floating toolbar while recording. It never appears in a recording.
+- Recordings page: every recording, with a preview of each screen; edit notes, remove marks or
+  screens, save, continue, delete.
+- Settings: reload first, related sites, floating toolbar, theme, allowed sites.
+- Recordings survive upgrades and a moved folder from this version on.
+- When the computer runs out of space, the recording ends safely and can be continued.
+- Saving a file uses much less memory.
+
+0.2.0
+- Several tabs and sites, pause and resume, messages that disappear, focus markers, recovery
+  after the browser closes, missing files can be fetched.
+
+0.1.0
+- First version.

@@ -9,7 +9,6 @@ A ZIP file (methods 0 and 8, no encryption). Readers refuse an unknown major ver
 | `states/<sha256>.json` | One screen, named by the SHA-256 of the entry |
 | `res/<sha256>.<ext>` | One file (CSS, font, image), named by its SHA-256 |
 | `intent.json` | Optional: what the author marked: `marks[]` with `id`, `visit`, `scope` (`element`, `region`, `screen`), `target` (as an action's; none for a screen), `note` |
-| `visual/` | Optional: screenshots (Phase 3) |
 
 **Resource keys.** Screens and stylesheets refer to a file as `asset:~<key>~`, optionally followed by `#fragment`; a style node refers to
 its stylesheet with `css: "<key>"`. `manifest.resources[key]` gives the file. A key not there is in `manifest.missing`.
@@ -19,14 +18,18 @@ its stylesheet with `css: "<key>"`. `manifest.resources[key]` gives the file. A 
 `data-pxc-scroll="x,y"` is a scroll position.
 
 **Visit.** `id`, `state`, `kind` (`action`, `final`, `manual`, `moment` = marked by the author, `outcome` = a message that disappeared,
-`switch` = the screen left for another tab, `pause`), `at`, `tab` (`t1`, `t2`… in order of appearance), `resumed` (the recording was paused before it), `page`, `viewport`, and
+`switch` = the screen left for another tab, `pause`), `at`, `tab` (`t1`, `t2`… in order of appearance), `resumed` (there is a gap before it: the recording was paused or continued, or the author removed a screen), `page`, `viewport`, and
 - `action`: `type` (`click`, `enter`, `select`, `key`, `drag`) and `target` (`id`, `control` = the interactive element around it, `shown` = what the user sees when that is transparent, `role`, `name`,
   `selector`, `rect` in CSS pixels). The screen is as it was **before** the action.
 - `observed.navigation`: how this screen was reached from the one before: `load`, `spa` or `tab`. A change of tab is never an action.
 - `observed.changes`: fields that changed since the previous visit, as visible in this screen (`field`, `label`, `before`, `after`; `redacted` for secrets).
 
+**Recorder.** `name`, `version` and `browser` (for example `Microsoft Edge 158`): informative only.
+
 **Fingerprint.** SHA-256 over `timeline.json` and the resource hashes. `intent.json` is not part of it, so editing a note does not change the recording.
 
 **Version 1.1** (Phase 2) added `tab`, `resumed`, `observed.navigation`, `target.shown`, the kinds `switch` and `pause`, and `intent.json`.
+
+Phase 3 changed nothing in the format.
 
 **Never included:** passwords, card fields, hidden-input values, scripts, event handlers, token-like URL parameters.

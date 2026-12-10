@@ -18,12 +18,12 @@ async function serve(routes) {
 
 // PXC_BROWSER: chromium (default), msedge, or the path of another Chromium browser (Brave, Vivaldi…). Branded Chrome refuses to load extensions this way.
 const browser = () => { const b = process.env.PXC_BROWSER || 'chromium'; return /[\/]/.test(b) ? { executablePath: b } : { channel: b }; };
-async function launch({ viewport = { width: 1440, height: 900 }, realManifest = false, sites = ['<all_urls>'] } = {}) {
+async function launch({ viewport = { width: 1440, height: 900 }, realManifest = false, sites = ['<all_urls>'], profile = null, change = null } = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pxc-test-')), ext = path.join(tmp, 'ext');
   fs.cpSync(process.env.PXC_EXTENSION || path.join(ROOT, 'extension'), ext, { recursive: true });
   // permission prompts cannot be answered by a test: access is granted in the test copy only
-  const mf = path.join(ext, 'manifest.json'), m = JSON.parse(fs.readFileSync(mf, 'utf8')); if (!realManifest) { m.host_permissions = sites; delete m.optional_host_permissions; } fs.writeFileSync(mf, JSON.stringify(m));
-  const ctx = await chromium.launchPersistentContext(path.join(tmp, 'profile'), { ...browser(), headless: true, viewport, args: ['--disable-extensions-except=' + ext, '--load-extension=' + ext] });
+  const mf = path.join(ext, 'manifest.json'), m = JSON.parse(fs.readFileSync(mf, 'utf8')); if (!realManifest) { m.host_permissions = sites; delete m.optional_host_permissions; } if (change) change(m); fs.writeFileSync(mf, JSON.stringify(m));
+  const ctx = await chromium.launchPersistentContext(profile || path.join(tmp, 'profile'), { ...browser(), headless: true, viewport, args: ['--disable-extensions-except=' + ext, '--load-extension=' + ext] });
   let sw = ctx.serviceWorkers().find(s => s.url().endsWith("/background/worker.js")) || await ctx.waitForEvent('serviceworker');
   const X = {
     ctx, get sw() { return sw; },
