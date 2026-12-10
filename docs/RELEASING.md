@@ -1,0 +1,95 @@
+# Releasing
+
+A release is a ZIP attached to a GitHub Release of the private repository. Only the owner decides to release.
+
+## Version numbers
+
+`major.minor.patch`, the same in `extension/manifest.json`, `package.json` and `package-lock.json`.
+
+| Raise | For |
+|---|---|
+| patch | Fixes |
+| minor | New abilities that keep recordings and packages readable |
+| major | Anything that breaks recordings, packages or the extension's identity. Avoid |
+
+A published version is never changed or reused: fix forward with the next one. Changing documents alone is no release.
+
+## Steps
+
+### 1. Prepare
+
+- [ ] The version in all three files (`npm version <x.y.z> --no-git-tag-version` changes two; the manifest by hand).
+- [ ] An entry in `release-files/CHANGELOG.txt`, in words for users. Packaging refuses without one.
+- [ ] `release-files/INSTALL.txt`, if installing or using it changed.
+- [ ] [All affected documents](DEVELOPMENT.md#which-document-for-which-change).
+- [ ] Commit, in one piece.
+
+### 2. Build and test, from a fresh clone
+
+A clone proves that nothing uncommitted is needed.
+
+```sh
+git clone . ../pxc-release && cd ../pxc-release
+npm ci && npx playwright install chromium
+```
+
+**Full** (minor, major, or changes to capture, storage, tabs), about 20 minutes:
+
+```sh
+# Windows (Git Bash); the Mac's path of Brave is in COMPATIBILITY.md
+npm run package -- --browser msedge --browser "C:/Program Files/BraveSoftware/Brave-Browser/Application/brave.exe" --private <file>
+npm run test:unit          # packaging runs the browser tests only
+```
+
+**Focused** (a patch of isolated changes): package without tests, then run [the tests that matter](TESTING.md#which-tests-for-which-change) on the extracted ZIP:
+
+```sh
+node scripts/release.js --no-tests --private <file>
+PXC_EXTENSION=<extracted>/product-experience-capture node --test --test-concurrency=1 tests/unit/*.test.js tests/browser/<…>.test.js
+```
+
+What `scripts/release.js` does:
+
+1. Versions equal? Changelog entry there?
+2. Only allowed kinds of files in `extension/`? (macOS's `.DS_Store` and `._*` are left out.)
+3. Private data: e-mail addresses, Windows and macOS user folders, the author's name, and each line of the `--private` file (a list of words, kept **outside** the repository).
+4. Builds the ZIP, named `….unverified.zip`; extracts it; compares.
+5. Unless `--no-tests`: the browser tests on what was extracted, in Chromium and each `--browser`; then the click delay alone, up to three times.
+6. Only then, the ZIP gets its name, in `release/`.
+
+`NOT RELEASED: …` says what failed. Close other programs and repeat if it was the click delay.
+
+### 3. Check by hand
+
+Update an installed copy: are recordings and settings still there? Record, save, look at the preview, in Google Chrome. See [what only a person can test](TESTING.md#what-only-a-person-can-test).
+
+### 4. Review
+
+- [ ] Look through `git diff v<previous>..HEAD` for names, addresses, recordings, internal details.
+- [ ] Record the results in the [validation record](TESTING.md#validation-record) and add the version to [History](HISTORY.md). Commit. If only documents changed since the ZIP was built, it stays valid.
+
+### 5. Publish
+
+```sh
+git push origin main
+git tag -a v<x.y.z> -m "Product Experience Capture <x.y.z>"
+git push origin v<x.y.z>
+gh release create v<x.y.z> release/product-experience-capture-<x.y.z>.zip --title "Product Experience Capture <x.y.z>" --notes-file <notes> --verify-tag --latest
+```
+
+The notes say, in plain words: what changed, how to install and update, **what was and was not tested**, known deviations. Link with full addresses: relative links do not work in release notes. Existing notes link to the README's *Known limitations*: keep that heading.
+
+### 6. Verify
+
+```sh
+gh release download v<x.y.z> -p "*.zip" -D <empty folder>     # compare its SHA-256 with your ZIP's
+gh repo view --json visibility                                # PRIVATE
+```
+
+## If a release is bad
+
+Say so in its notes, fix, and publish the next patch. People update by hand, so tell them. Do not delete the tag.
+
+## Never
+
+Publish recordings, make the repository public, add a license, or move a tag without the owner's decision.

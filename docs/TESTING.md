@@ -1,0 +1,128 @@
+# Testing
+
+- [Commands](#commands)
+- [Which tests for which change](#which-tests-for-which-change)
+- [The tests](#the-tests)
+- [What only a person can test](#what-only-a-person-can-test)
+- [Validation record](#validation-record)
+
+## Commands
+
+```sh
+npm run test:unit                                             # 7 tests, seconds
+node --test tests/browser/tabs.test.js                        # one file
+node --test --test-name-pattern="marks" tests/browser/refine.test.js     # some of its tests
+npm test                                                      # all 70, one at a time, over 5 minutes
+```
+
+| Variable | |
+|---|---|
+| `PXC_BROWSER` | `chromium` (default), `msedge`, or the path of a Chromium browser. Not Google Chrome: it refuses to load extensions this way |
+| `PXC_EXTENSION` | The folder to test, for example an extracted ZIP. Default `extension/` |
+
+Several files at once: add `--test-concurrency=1`. Browsers side by side disturb each other's timing.
+
+## Which tests for which change
+
+**Run the least that could fail.** The full suite in three browsers takes about 20 minutes and belongs to a full release, not to a change.
+
+| Changed | Run |
+|---|---|
+| Documents | None. Check links and facts |
+| `serializer.js` | `capture`, `fidelity`, `toolbar` |
+| `recorder.js` | `capture`, `session`, `platform` |
+| `toolbar.js` | `toolbar`, `platform`, `refine` |
+| `marker.js` | `refine`, `session` |
+| `worker.js`: tabs, messages | `tabs`, `session` |
+| `worker.js`: start, stop, recovery | `session`, `recordings`, `refine` |
+| `resources.js`, `complete.js` | `css`, `fidelity`, `saving` |
+| `journey.js`, `package.js`, `zip.js` | `package`, `saving`, `session`, `refine` |
+| `db.js` | `recordings`, `saving` |
+| `popup.js`, `sites.js` | `recordings`, `refine`, `permissions`, `tabs` |
+| `recordings.js`, `preview.js` | `recordings`, `refine`, `saving`, `fidelity` |
+| `manifest.json` | `platform` (both), `permissions`, `recordings` |
+| `theme.css`, wording | `recordings`; look at the pictures in `tests/.out/` |
+| `release.js` | `node scripts/release.js --no-tests` |
+
+| Step up to | When |
+|---|---|
+| **Focused**, Chromium, on the ZIP | A patch release of isolated changes (as 1.0.1) |
+| **Full**, Chromium, Edge and Brave, on the ZIP | A minor or major release; changes to capture, storage or tabs (as 1.0.0) |
+| **Also by hand** | Changes to permissions, shortcuts, the toolbar; 30 minutes of recording when storage or the session changed |
+
+**Principles**
+
+- See a new test fail without the fix.
+- A check that finds nothing must be shown to be able to find something.
+- A test that fails sometimes is a finding: repeat it under load before calling it flaky.
+- Test what is shipped: the extracted ZIP, not only the folder.
+- Automated tests do not show that a real product *looks* right. A person does.
+
+## The tests
+
+| File | Tests | About |
+|---|---|---|
+| `unit/css` | 5 | Rewriting stylesheets |
+| `unit/package` | 1 | Finding the files of a stored screen |
+| `unit/platform` | 1 | Shortcuts on both systems |
+| `browser/capture` | 10 | Screens before the page reacts, typing, secrets, fidelity, click delay |
+| `browser/session` | 12 | Journeys, pause, messages, marks, recovery |
+| `browser/saving` | 9 | Completeness before saving, names |
+| `browser/toolbar` | 7 | Never captured, never noticed, menus stay open |
+| `browser/recordings` | 6 | Version and permissions, updates, full disk, Recordings page, popup |
+| `browser/refine` | 6 | Preview clicks, marks again, continuing, tooltips |
+| `browser/tabs` | 5 | Tabs that join |
+| `browser/fidelity` | 3 | Cookies, preview, related sites |
+| `browser/permissions` | 3 | The real manifest |
+| `browser/platform` | 2 | Control+click |
+
+70 in all: 7 unit, 63 in a browser.
+
+**How it works.** [lib.js](../tests/lib.js) copies the extension to a temporary folder, grants site access in that copy's manifest, as tests cannot answer permission questions (except in `permissions.test.js`), and starts a browser without a window. Pages come from local servers. Recordings are read from IndexedDB, packages by [pxcap.js](../tests/pxcap.js).
+
+## What only a person can test
+
+Google Chrome, permission questions, real shortcuts, the look of real products, sign-in with company accounts, incognito, and [a real Mac](COMPATIBILITY.md#first-validation-on-a-mac).
+
+## Validation record
+
+### Latest
+
+| | 1.0.0: full regression | 1.0.1: focused |
+|---|---|---|
+| Date | 2026-12-11 | 2026-12-11 |
+| On | The release ZIP | The release ZIP, from a fresh clone |
+| Chromium | 60 of 60 | 49 of 49: `css`, `package`, `platform` ×2, `tabs`, `refine`, `capture`, `toolbar`, `session` |
+| Edge | 60 of 60 | Not run |
+| Brave | 60 of 60 | Not run |
+| Click delay (p95, limit 50 ms) | Chromium 44, Brave 31, **Edge 51–73: over, accepted** | Chromium 28 |
+| Update | From 0.3.0: recordings and theme kept | From 1.0.0: recordings, settings and own shortcuts kept |
+| Fresh clone | Installs, tests and packages by itself | The same |
+| Google Chrome | By hand, by the owner | Accepted by the owner |
+| Mac | Not run | Not run; [simulated and read](COMPATIBILITY.md#how-we-know) |
+
+The 60 exclude the click-delay test, which is measured apart. For 1.0.0 the packaging command stopped at Edge's click delay; the owner waived it, and the remaining checks were run one by one. 1.0.1 was packaged with `--no-tests`, and its tests run separately on the ZIP.
+
+### By subject
+
+| | Result | Version |
+|---|---|---|
+| **Capture before the page reacts** | 100 of 100: 60 replacements, 40 navigations | 0.1.0, and every full run since |
+| **Fidelity** | 99.94–99.95 % similar on a test page, no request made | 0.1.0–1.0.0 |
+| **Interaction accuracy** | Real use: every one of 25 clicked elements found in the exported screens | 0.1.0 |
+| **Resource recovery** | First real run: 66 % of referenced files. Causes fixed; the next real recording lacked none. Public fonts: 14 of 14, error log empty | 0.1.0; 0.3.4 |
+| **Long recording** | 30 minutes, 133 actions, 137 screens: nothing lost | 0.3.1 |
+| **A tab joining while its page loads** | 3 of 24 runs lost actions; after the fix none of 30 | 0.3.4 |
+| **Export, memory, click speed** | [Performance](PERFORMANCE.md) | |
+| **Updates** | 0.3.0 → 0.3.2, 0.3.3, 0.3.4, 1.0.0; 1.0.0 → 1.0.1 | |
+
+### Accepted by the owner in real use
+
+| | |
+|---|---|
+| Capture and export of a real enterprise product; a 71-screen recording | 0.1.0, 0.2.0 |
+| Interface, toolbar, Recordings page | 0.3.0–0.3.2 |
+| Recording across tabs | 0.3.3 |
+| Release quality, after two reported observations were fixed | 0.3.4 |
+| Use across different products: closed without further dedicated validation | 1.0.0 |
+| macOS compatibility changes (not run on a Mac) | 1.0.1 |

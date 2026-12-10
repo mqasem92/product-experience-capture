@@ -1,0 +1,110 @@
+# Windows and macOS
+
+The same ZIP and the same source run on both. Nothing is compiled.
+
+**No part of this project has been run on a real Mac yet.**
+
+## How we know
+
+Four kinds of evidence, not to be mixed:
+
+| | Meaning |
+|---|---|
+| **Run** | It ran on that system |
+| **Simulated** | It ran on Windows, with the browser reporting itself as a Mac |
+| **Read** | Established by reading the code and the vendors' documentation |
+| **Open** | Needs a real Mac |
+
+| | Windows 11 | macOS |
+|---|---|---|
+| Install, record, save in Chromium | Run | Read · **Open** |
+| Microsoft Edge, Brave | Run, up to 1.0.0; 1.0.1 was not run there | Read · **Open** |
+| Google Chrome | Run by hand by the project's owner (Chrome refuses automated loading) | Read · **Open** |
+| Vivaldi, Opera, other Chromium | Not tested | Not tested |
+| Permission questions, real shortcuts | Run by hand | **Open** |
+| Shortcuts assigned as in the manifest | Run | Read: Chromium accepts the Mac entry (loading one with an invalid entry is refused) · **Open** |
+| A changed default moves, a user's own shortcut stays | Run, by changing the default on Windows | Simulated that way · **Open** |
+| Control+click is the right click | Run: it stays a click | Simulated · **Open** |
+| Fresh clone, `npm ci`, tests, packaging | Run | Read · **Open** |
+| Apple Silicon and Intel | | Read: Playwright ships Chromium for both · **Open** |
+| Click speed, memory | [Measured](PERFORMANCE.md) | **Open** |
+
+Minimum Chromium is 120 (`minimum_chrome_version`); that version itself was not tested.
+
+## Differences
+
+### Shortcuts
+
+Chromium turns `Ctrl` in a manifest into **Command** on a Mac, and macOS keeps Command+Shift+3, 4, 5 and 6 for screenshots. In 1.0.0, Pause was therefore Command+Shift+3: a Mac took a screenshot **and the recording went on**.
+
+Since 1.0.1 the manifest names `MacCtrl+Shift+1`, `2` and `3` for macOS. All three moved, although only one collided: the same keys on every system, and nobody used to Command for two of them reaches for the third.
+
+On an update the browser moves a default nobody changed, and keeps a shortcut the user set. `tests/unit/platform.test.js` guards the manifest.
+
+### Control+click
+
+On a Mac it is the right click, yet Chromium reports a press of the *left* button with Control held, and no click after it. The recorder would have taken that for a press the page swallowed, and recorded a click; the toolbar for a press on its button, such as Stop. Since 1.0.1 both ignore it on a Mac, recognized by `navigator.platform`.
+On Windows, Ctrl+click remains a click.
+
+### Keyboard, for the tests
+
+| Key | Windows | Mac | In tests |
+|---|---|---|---|
+| Select all, open behind | Ctrl+A, Ctrl+click | Command+A, Command+click | `ControlOrMeta` |
+| End | End of the line | Scrolls the page | Select all, then → |
+| ↓ on a closed list | Next choice | Opens the list | → |
+
+Read, not run: choosing from a native list by keyboard on a Mac, after it was open for about a second, is recorded as a changed value but not as an action of its own.
+
+### Files
+
+| | Windows | Mac |
+|---|---|---|
+| Unpacking in `scripts/release.js` | PowerShell `Expand-Archive` | `unzip`, part of macOS |
+| What the system leaves in folders | `Thumbs.db`, `desktop.ini` (ignored by Git; packaging stops if one is in `extension/`) | `.DS_Store`, `._*` (ignored by Git and by packaging) |
+| User folders the privacy scan finds | `C:\Users\…` | `/Users/…` |
+| Line endings | Never converted (`* -text`); the text files in the ZIP get CRLF, which both can open | |
+
+## Prerequisites for development
+
+| | Windows | Mac |
+|---|---|---|
+| System | Windows 11 | macOS 14 or later, Apple Silicon or Intel |
+| Node.js | 24 or later | 24 or later |
+| Git | Yes | Yes (Xcode Command Line Tools, or Homebrew) |
+| GitHub CLI `gh` | Only to release | Only to release |
+
+The system versions are those Playwright supports.
+
+## Commands
+
+The same on both:
+
+```sh
+git clone https://github.com/mqasem92/product-experience-capture.git
+cd product-experience-capture
+npm ci
+npx playwright install chromium
+npm run test:unit
+```
+
+Only the path of another browser differs:
+
+```sh
+# Windows (Git Bash)
+PXC_BROWSER="C:/Program Files/BraveSoftware/Brave-Browser/Application/brave.exe" npm test
+# Mac
+PXC_BROWSER="/Applications/Brave Browser.app/Contents/MacOS/Brave Browser" npm test
+```
+
+```powershell
+# Windows (PowerShell)
+$env:PXC_BROWSER = 'msedge'; npm test; Remove-Item Env:PXC_BROWSER
+```
+
+## First validation on a Mac
+
+1. Install the ZIP in Chrome. Record a short journey, using the three shortcuts, a Control+click on the page and one on the toolbar's Stop. Expect: no screenshot, no extra action, still recording. Save, and look at the preview.
+2. The same in Edge and Brave.
+3. On a development Mac: `npm ci`, `npx playwright install chromium`, `npm test`, `npm run package`.
+4. Write the result, with the Mac's chip and macOS version, into the table above and the [validation record](TESTING.md#validation-record); then update the statements in the [README](../README.md) and `release-files/INSTALL.txt`.

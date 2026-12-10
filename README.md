@@ -6,14 +6,13 @@ as it was when you acted, what you did, and what you marked as important, and sa
 Screens are kept as page content (HTML, styles, images, fonts), not as video or pictures, so a recording can be turned into
 something else later. Everything stays on your computer.
 
-- [What it does](#what-it-does)
-- [Browsers](#browsers)
-- [Install](#install)
-- [Record](#record)
-- [Save and share](#save-and-share)
-- [Privacy and permissions](#privacy-and-permissions)
-- [Known limitations](#known-limitations)
-- [Development](#development)
+Version 1.0.1, in maintenance. **[All documentation](docs/README.md)**
+
+| I want to… | |
+|---|---|
+| use it | [User guide](docs/USER-GUIDE.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Security and privacy](docs/SECURITY.md) |
+| understand it | [Architecture](docs/ARCHITECTURE.md) · [The .pxcap format](docs/PXCAP-FORMAT.md) · [Decisions](docs/DECISIONS.md) · [History](docs/HISTORY.md) |
+| work on it | [Development](docs/DEVELOPMENT.md) · [Testing](docs/TESTING.md) · [Performance](docs/PERFORMANCE.md) · [Windows and macOS](docs/COMPATIBILITY.md) · [Releasing](docs/RELEASING.md) |
 
 ## What it does
 
@@ -26,86 +25,39 @@ something else later. Everything stays on your computer.
 | **Floating toolbar** | Time, screens, capture, mark, pause, stop. It never appears in a recording |
 | **Continue a recording** | Add to an earlier recording; the break between the sessions is marked |
 | **Review** | A preview of every screen, with your clicks (blue) and marks (violet); remove screens, edit notes |
-| **One file** | `.pxcap`, described in [docs/PXCAP-FORMAT.md](docs/PXCAP-FORMAT.md) |
+| **Complete files** | Before saving, it fetches what is missing, and asks if something cannot be had |
 
 ## Browsers
 
 | Browser | |
 |---|---|
-| Chromium, Microsoft Edge, Brave | Every release passes the automated tests in each |
+| Chromium | Tested automatically for every release |
+| Microsoft Edge, Brave | Tested automatically for full releases, last 1.0.0 |
 | Google Chrome | Supported. Chrome does not let tests load extensions, so it is checked by hand |
 | Vivaldi, Opera, other Chromium browsers | Expected to work, not tested |
 
-Version 120 or later, on Windows and macOS (Apple Silicon and Intel). Not for Firefox or Safari.
+Version 120 or later, on Windows and macOS. Not for Firefox or Safari.
 
-**macOS:** the same ZIP. The code was reviewed for macOS and the differences are covered by tests on Windows; it has **not yet been run on a Mac**.
+**macOS:** the same ZIP. The code was reviewed for macOS and the differences are tested on Windows; it has **not yet been run on a Mac** ([details](docs/COMPATIBILITY.md)).
 
 ## Install
 
 1. Download `product-experience-capture-<version>.zip` from the repository's Releases, and extract it to a folder that will stay where it is.
-   Windows: right-click it, **Extract All**. Mac: double-click it (Safari may have extracted it already).
 2. Open `chrome://extensions` (`edge://extensions`, `brave://extensions`) and turn on **Developer mode**.
 3. Choose **Load unpacked** and select the folder `product-experience-capture`, the one that contains `manifest.json`.
-4. Pin the extension: the puzzle icon in the browser's toolbar, then the pin.
 
-**Upgrade:** stop any recording, replace the contents of the folder, and press **Reload** on the extensions page.
+**Update:** stop any recording, replace the contents of the folder, and press **Reload** on the extensions page.
 Do not choose **Remove**: that deletes the recordings stored in the browser.
 
-If Developer mode cannot be turned on, your company manages the browser: ask your IT team.
+## Use
 
-## Record
+1. Open the product, click the extension, choose **Start recording**. The browser asks for access to the site the first time.
+2. Work as usual. **Mark focus** points at what matters.
+3. **Stop**, then **Save file**: one `.pxcap` file in your downloads. [More](docs/USER-GUIDE.md)
 
-1. Open the product, click the extension, choose **Start recording**. A name is optional. The browser asks for access to the site the first time.
-2. Work as usual. The toolbar shows the time and the number of screens; drag, minimize or hide it.
-3. **Stop**.
-
-| Action | Shortcut | |
-|---|---|---|
-| Mark focus | Ctrl+Shift+1 | Click what matters; type a note or skip it. Again on the same screen: click a number to edit or delete a mark |
-| Capture | Ctrl+Shift+2 | Keeps the screen as it is now, for example a menu that opens on hover |
-| Pause or resume | Ctrl+Shift+3 | Nothing is captured while paused |
-
-On a Mac these are the **Control** key (⌃), not Command: ⌃⇧1, ⌃⇧2, ⌃⇧3. Shortcuts you set yourself are kept when you upgrade.
-
-Shortcuts are changed in the browser's extension settings. To add to an earlier recording, choose **Continue existing** before you start.
-
-## Save and share
-
-**Save file** puts one `.pxcap` file in your downloads. If something on the screens could not be collected, for example icons from a site
-you have not allowed, you are asked first; nothing incomplete is saved without your consent.
-
-**Review** shows every screen before you save: rename the recording, edit notes, remove screens or marks.
-
-> Record only products and data you are authorized to capture. A recording can hold the business data shown on the screens:
-> share the file only with people who may see it.
-
-## Privacy and permissions
-
-- **Local.** No account, server, analytics or AI. Recordings are stored in the browser until you delete them.
-- **Only what you start.** Nothing is captured unless you are recording.
-- **Files of the page.** The extension downloads the styles, images and fonts the recorded pages show, from where the pages got them. On sites you
-  allowed, it asks as the signed-in user; elsewhere, first without cookies.
-- **Never saved:** passwords, card fields, hidden values, scripts, cookies, and token-like parts of addresses. Other text on the screen
-  **is** saved, including names and account data.
-
-### Automatic tab recording
-
-By default, **a tab you switch to or open joins the recording if you have allowed its site, whichever site that is.** If you once allowed your
-mail, visiting it while recording records it.
-
-- Tabs you do not visit stay out. Incognito and ordinary tabs are never mixed.
-- On a site you have not allowed, nothing is captured; the extension's window opens and offers to include it.
-- **Pause** before you look at something private, remove sites under **Settings > Sites you allowed**, or choose
-  **Settings > Tab recording behavior > Ask before including tabs**.
-
-### Permissions
-
-| Permission | Why |
-|---|---|
-| Access to a site | Asked for each site when you record it. With *Include related sites* on, also for the product's other addresses (`*.example.com`) |
-| `scripting`, `activeTab` | To record the page you chose |
-| `webNavigation` | To follow the tabs your pages open |
-| `storage`, `unlimitedStorage` | To keep recordings on your computer |
+> **Record only products and data you are authorized to capture.** Passwords, card fields and the like are never saved, but other text on the
+> screen **is**, including names and account data. By default **a tab you visit joins the recording if you have allowed its site, whichever site
+> that is**: pause before you look at something private. [Security and privacy](docs/SECURITY.md)
 
 ## Known limitations
 
@@ -114,46 +66,26 @@ mail, visiting it while recording records it.
 - **Long lists** that load as you scroll: only the rows shown are recorded. A video is shown as its poster.
 - **Focus markers** do not reappear for editing after the page is reloaded; they stay in the recording.
 - **A site allowed during a recording** is recorded from then on; what you did there before is not.
-- **Speed:** the limit is 50 ms added to a click (95th percentile) on a page of 15,000 elements. On an otherwise idle computer: Chromium and Brave 24 to 45 ms,
-  Edge 40 to 49 ms, with single runs above the limit. On a busy computer 195 to 300 ms was measured in every browser.
+- **Related sites** of an address such as `example.co.uk`: the browser is asked for all of `co.uk`. Decline, and switch *Include related sites* off.
+- **Editing a note** after saving does not remind you to save again.
+- **Secrets** are recognized by their field; one shown as ordinary text is recorded.
+- **Speed:** the limit is 50 ms added to a click on a very heavy page. Edge is at the limit, and a busy computer exceeds it in every browser ([measurements](docs/PERFORMANCE.md#deviations)).
 - **Memory:** saving 71 screens takes up to 170 MB for a moment, 213 screens up to 225 MB.
-- **macOS:** not yet run on a Mac (see [Browsers](#browsers)).
-- **Company-managed browsers** may not allow extensions outside their store.
+- **macOS:** not yet run on a Mac.
+- **Company-managed browsers** may not allow extensions outside their store. There are no automatic updates.
 
 ## Development
 
-Plain JavaScript, Manifest V3, no build step and no runtime dependencies. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how it works.
-
-```
-extension/       the extension: load this folder as "unpacked"
-release-files/   INSTALL, CHANGELOG and NOTICE, which go into the ZIP
-scripts/         release.js builds and verifies the ZIP
-tests/           unit and browser tests
-docs/            architecture and file format
-```
-
-You need [Node.js](https://nodejs.org) 24 or later, on Windows 11, or macOS 14 or later (Apple Silicon or Intel). The commands are the same on both.
+Plain JavaScript, Manifest V3, no build step and no runtime dependencies. You need [Node.js](https://nodejs.org) 24 or later, on Windows 11, or macOS 14 or later.
 
 ```sh
 npm ci
 npx playwright install chromium
-
-npm test                 # everything; opens no windows, takes about 5 minutes
 npm run test:unit        # seconds
-npm run package          # release/product-experience-capture-<version>.zip, tested as extracted
+npm test                 # everything, over 5 minutes
 ```
 
-The tests run in Chromium. For another browser, set `PXC_BROWSER` to `msedge` or to the path of a Chromium browser. To test the ZIP in several:
-
-```sh
-# Windows
-npm run package -- --browser msedge --browser "C:/Program Files/BraveSoftware/Brave-Browser/Application/brave.exe"
-# Mac
-npm run package -- --browser msedge --browser "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"
-```
-
-**A new version:** change it in `extension/manifest.json` and `package.json`, and describe it in `release-files/CHANGELOG.txt`; packaging refuses otherwise.
-Never change `key` in the manifest: it is the extension's identity, and recordings depend on it.
+Load the folder `extension` as unpacked. Then: [Development](docs/DEVELOPMENT.md). **Documentation is part of every change:** [the rule](docs/DEVELOPMENT.md#definition-of-done).
 
 ## Rights
 
