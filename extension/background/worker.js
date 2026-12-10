@@ -27,8 +27,19 @@ async function saveSnap(s, m, tabId) {
   const gz = await gzip(m.tree);
   if (!await db.has('states', [s.rec, sha])) await db.put('states', [s.rec, sha], gz);
   await db.put('visits', [s.rec, m.id], { id: m.id, at: m.at, state: sha, kind: 'provisional', url: m.url, title: m.title, viewport: m.viewport, limits: m.limits, changes: m.changes, why: m.why, probe: { ms: m.ms, nodes: m.nodes, stats: m.stats, raw: raw.byteLength, gz: gz.size, refs: m.refs.length } });
+  if (m.loaded && m.loaded.length) await db.update('recordings', [s.rec], r => r && { ...r, loaded: { ...r.loaded, ...Object.fromEntries(m.loaded) } });
   const R = resourcesFor(s.rec);
   for (const x of m.sheets) R.sheet(x); for (const x of m.refs) R.file(x); for (const x of m.inline) R.bytes(x);
+}
+
+// Every full page load reports a first screen. The journey starts at the last one before the first action (sign-in and
+// redirect pages come before it); after that a page load is simply the result of an action.
+async function confirmInitial(s, m) {
+  const visits = await db.all('visits', s.rec), begun = visits.some(v => v.id !== m.id && !['initial', 'aside', 'provisional'].includes(v.kind));
+  const aside = id => db.update('visits', [s.rec, id], v => v && { ...v, kind: 'aside', reason: 'page load' });
+  if (begun) return aside(m.id);
+  for (const v of visits) if (v.kind === 'initial') await aside(v.id);
+  await db.update('visits', [s.rec, m.id], v => v && { ...v, kind: 'initial', settle: m.settle });
 }
 
 let starting = null;   // Chrome's permission event and the popup can both ask for the same start
@@ -80,6 +91,7 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
     if (m.t === 'hello') return { recording: true, initial: sender.frameId === 0 };
     return queue(async () => {
       if (m.t === 'snap') await saveSnap(s, m, sender.tab.id);
+      else if (m.t === 'confirm' && m.kind === 'initial') await confirmInitial(s, m);
       else if (m.t === 'confirm') { await db.update('visits', [s.rec, m.id], v => v && { ...v, kind: m.kind, action: m.action, settle: m.settle }); await badge(s); }
       else if (m.t === 'aside') await db.update('visits', [s.rec, m.id], v => v && { ...v, kind: 'aside', reason: m.reason });
       else if (m.t === 'error') await db.update('recordings', [s.rec], r => r && { ...r, errors: [...(r.errors || []), { where: m.where, message: m.message }] });

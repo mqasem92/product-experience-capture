@@ -83,7 +83,9 @@ export class Resources {
   async fetch(url) {
     return this.slot(async () => {
       let res, buf;
-      try { res = await fetch(url, { credentials: 'include', cache: 'force-cache', signal: AbortSignal.timeout(TIMEOUT) }); if (res.ok) buf = await res.arrayBuffer(); }
+      const get = credentials => fetch(url, { credentials, cache: 'force-cache', signal: AbortSignal.timeout(TIMEOUT) });
+      // public servers that allow any site ("*") refuse requests with cookies unless this extension has access to them
+      try { res = await get('include').catch(e => { if (e.name === 'TimeoutError') throw e; return get('omit'); }); if (res.ok) buf = await res.arrayBuffer(); }
       catch (e) { throw Object.assign(new Error(e.name === 'TimeoutError' ? 'timeout' : 'blocked or unreachable'), { info: { url: shown(url) } }); }
       if (!res.ok) throw Object.assign(new Error('HTTP ' + res.status), { info: { url: shown(url) } });
       if (buf.byteLength > MAX) throw Object.assign(new Error('larger than 32 MB'), { info: { url: shown(url) } });

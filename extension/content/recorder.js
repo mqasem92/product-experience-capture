@@ -22,6 +22,11 @@
   const run = crypto.randomUUID().slice(0, 8);
   let count = 0, seq = 0, active = false, pending = null, keyed = null, lastConfirmed = null, roots = [document], sentSheets = new Set(), sentRefs = new Set();
 
+  // which files the page itself loaded (address key → HTTP status; 0 = not told): tells a capture gap from a file nobody used
+  let loaded = [];
+  const note = e => { const u = e.name.split('#')[0]; if (/^https?:/.test(u)) loaded.push([S.hash(u), e.responseStatus ?? 0]); };
+  try { new PerformanceObserver(l => l.getEntries().forEach(note)).observe({ type: 'resource', buffered: true }); } catch { /* measurement only */ }
+
   // ---- field values: what changed since the previous snapshot ----
   const fields = new Map(), dirty = new Map();
   const valueOf = el => S.isSecret(el) ? null : el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.localName === 'select' ? [...el.selectedOptions].map(o => o.text.trim()).join(', ') : el.isContentEditable && !('value' in el) ? el.innerText.slice(0, 500) : el.value;
@@ -86,7 +91,7 @@
     for (const s of sheets) sentSheets.add(s.key); for (const r of refs) sentRefs.add(r.key);
     const w = window.top === window ? window : (top || window);
     send({ t: 'snap', id, at: Date.now(), why, url: S.redactUrl(w.location.href), title: w.document.title, viewport: { width: w.innerWidth, height: w.innerHeight, dpr: w.devicePixelRatio },
-      shot, sheets, refs, inline: shot.inline, limits: shot.limits, changes: flush(), nodes: shot.nodes, stats: shot.stats, ms: { serialize: shot.ms, total: shot.ms + performance.now() - t1 } });
+      shot, sheets, refs, inline: shot.inline, limits: shot.limits, loaded: loaded.splice(0), changes: flush(), nodes: shot.nodes, stats: shot.stats, ms: { serialize: shot.ms, total: shot.ms + performance.now() - t1 } });
     return { id, at: performance.now(), shot };
   }
   function confirm(snap, kind, action) { if (!snap || snap.done) return; snap.done = true; lastConfirmed = { el: action && action.el, at: performance.now() }; if (action) delete action.el; send({ t: 'confirm', id: snap.id, kind, action }); }
