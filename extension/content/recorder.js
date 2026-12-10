@@ -78,7 +78,9 @@
   function describe(el) {
     const c = controlOf(el), id = x => String(serializer().idOf(x));
     const box = x => { const r = x.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; };
-    return { id: id(el), control: c ? id(c) : null, tag: el.localName, role: (c || el).getAttribute('role') || (c || el).localName, name: nameOf(c || el), selector: selectorOf(c || el), rect: box(c || el), in_frame: window !== window.top || undefined };
+    // a control drawn by another element (a transparent checkbox under a styled box): what the user sees
+    let seen = c || el; for (let n = 0; n < 3 && seen && getComputedStyle(seen).opacity < 0.05; n++) seen = up(seen);
+    return { id: id(el), control: c ? id(c) : null, ...(seen && seen !== (c || el) ? { shown: id(seen) } : {}), tag: el.localName, role: (c || el).getAttribute('role') || (c || el).localName, name: nameOf(c || el), selector: selectorOf(c || el), rect: box(c || el), in_frame: window !== window.top || undefined };
   }
   function targetOf(e) {
     let el = e.composedPath()[0]; if (!el || el.nodeType !== 1) el = e.target; if (!el || el.nodeType !== 1) return null;
