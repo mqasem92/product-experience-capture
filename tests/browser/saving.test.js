@@ -124,7 +124,7 @@ test('light is the default for new installations; whoever used 0.3.0 keeps what 
   const X = await launch();
   try {
     const p = await X.ctx.newPage(); await p.emulateMedia({ colorScheme: 'dark' }); const dark = async () => { await p.goto(base(X) + 'ui/recordings.html?' + Math.random() + '#settings'); await p.waitForSelector('#set-toolbar'); return p.evaluate(() => document.documentElement.classList.contains('dark')); };
-    const pressed = () => p.locator('.seg [aria-pressed=true]').textContent();
+    const pressed = () => p.locator('.seg:not(#set-tabs) [aria-pressed=true]').textContent();
     assert.equal(await dark(), false); assert.equal(await pressed(), 'Light'); assert.deepEqual(await p.locator('.seg button').allTextContents(), ['System', 'Light', 'Dark']);
     const up = async (settings, d) => { await X.sw.evaluate(async ([s, d]) => { await chrome.storage.local.remove('settings'); if (s) await chrome.storage.local.set({ settings: s }); await PXC.upgraded(d); }, [settings, d]); return dark(); };
     const from = { reason: 'update', previousVersion: '0.3.0' };
