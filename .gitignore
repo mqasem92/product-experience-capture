@@ -1,0 +1,8 @@
+# private
+/sandbox/
+# recordings and test output are private or derived
+*.pxcap
+/tests/.out/
+node_modules/
+Thumbs.db
+desktop.ini

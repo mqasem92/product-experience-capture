@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="popup.css"></head>
+<body>
+<header><span id="dot"></span><h1>Product Experience Capture</h1></header>
+<section id="idle" hidden>
+  <p class="site" id="site"></p>
+  <label id="relatedRow"><input type="checkbox" id="related" checked> Include related sites <span id="relatedName"></span></label>
+  <label><input type="checkbox" id="reload"> Reload the page first</label>
+  <button id="start" class="primary">Start recording</button>
+  <p class="note">Record only environments you are authorized to capture. Everything stays on this computer.</p>
+</section>
+<section id="busy" hidden>
+  <dl><dt>Time</dt><dd id="time"></dd><dt>Actions</dt><dd id="actions"></dd></dl>
+  <button id="stop" class="primary">Stop recording</button>
+</section>
+<p id="message" role="status"></p>
+<button id="report" class="link" hidden>Feasibility report of the last recording</button>
+<script type="module" src="popup.js"></script>
+</body></html>

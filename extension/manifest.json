@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Product Experience Capture",
+  "version": "0.1.0",
+  "description": "Records product journeys you are authorized to capture, locally, as compact editable packages.",
+  "minimum_chrome_version": "120",
+  "permissions": ["storage", "unlimitedStorage", "scripting", "webNavigation", "activeTab"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
+  "background": { "service_worker": "background/worker.js", "type": "module" },
+  "action": { "default_popup": "ui/popup.html", "default_title": "Product Experience Capture" }
+}

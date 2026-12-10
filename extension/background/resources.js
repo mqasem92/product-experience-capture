@@ -1,0 +1,120 @@
+/**
+ * Resource collection (service worker): the files a captured screen refers to, each stored once by SHA-256.
+ * Requests are read-only GETs of files the page itself uses; results stay in this browser.
+ *
+ *   new Resources(rec)
+ *     .file({ key, url })                 an image, font, sprite…
+ *     .sheet({ key, url?, text?, base })  a stylesheet: its url()s become asset:~key~ and are collected, @import is inlined
+ *     .bytes({ key, dataUrl })            bytes the page already handed over
+ *     .idle()                             resolves when nothing is pending
+ */
+import * as db from '../store/db.js';
+
+const LIMIT = 6, TIMEOUT = 20000, MAX = 32 * 1024 * 1024;
+export async function sha256(buf) { const d = await crypto.subtle.digest('SHA-256', buf); return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join(''); }
+
+// the same key as content/serializer.js hash()
+export function hash(s) {
+  const run = seed => {
+    let a = 0xdeadbeef ^ seed, b = 0x41c6ce57 ^ seed;
+    for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+    a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+    b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+    return (4294967296 * (2097151 & b) + (a >>> 0)).toString(16).padStart(14, '0');
+  };
+  return run(0) + run(7);
+}
+// the stored address is informative only: query and fragment can hold signatures or tokens
+const shown = u => { try { const x = new URL(u); return x.origin + x.pathname; } catch { return ''; } };
+
+const URL_RE = /url\(\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|((?:[^)"'\s\\]|\\.)+))\s*\)/g;
+const IMPORT_RE = /@import\s+(?:url\(\s*)?(?:"([^"]+)"|'([^']+)'|([^)"'\s;]+))\s*\)?\s*([^;]*);/g;
+
+// keep the one font format Chrome would choose: several formats of one face are the same drawing
+export function oneFormat(css) {
+  return css.replace(/@font-face\s*\{[^}]*\}/gi, face => face.replace(/src\s*:\s*([^;}]*url\([^;}]*)/gi, (m, list) => {
+    if (/url\(\s*["']?data:/i.test(list)) return m;
+    const parts = list.split(/,(?![^(]*\))/).map(s => s.trim()).filter(Boolean);
+    const best = parts.find(p => /woff2/i.test(p)) || parts.find(p => /woff/i.test(p));
+    return best ? 'src:' + [...parts.filter(p => /^local\(/i.test(p)), best].join(',') : m;
+  }));
+}
+
+/** css → css with absolute references replaced by asset tokens; `ref(url)` gives the token, `load(url)` an imported sheet's text */
+export async function processCss(css, base, ref, load, depth = 0) {
+  css = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^﻿/, '').replace(/@charset\s+"[^"]*"\s*;/gi, '');
+  if (/@import/i.test(css)) {
+    const jobs = []; css.replace(IMPORT_RE, (m, a, b, c, cond) => { jobs.push({ m, url: a || b || c, cond: cond.trim() }); return m; });
+    for (const j of jobs) {
+      let text = '';
+      try { const u = new URL(j.url, base).href; if (depth < 5) text = await processCss(await load(u), u, ref, load, depth + 1); } catch { text = ''; }
+      const layer = j.cond.match(/^layer(?:\(([^)]*)\))?/), media = j.cond.replace(/^layer(?:\([^)]*\))?/, '').replace(/supports\([^)]*\)/, '').trim();
+      if (layer) text = '@layer ' + (layer[1] || '') + '{' + text + '}';
+      if (media) text = '@media ' + media + '{' + text + '}';
+      css = css.replace(j.m, () => text);
+    }
+  }
+  css = oneFormat(css);
+  // custom elements are never defined offline: rules that hide undefined elements must not match
+  css = css.replace(/:not\(\s*:defined\s*\)/g, ':not(*)').replace(/:defined\b/g, ':is(*)');
+  return css.replace(URL_RE, (m, a, b, c) => {
+    const u = (a ?? b ?? c).replace(/\\(.)/g, '$1').trim();
+    if (!u || /^(#|data:|asset:)/i.test(u)) return m;
+    try { const x = new URL(u, base); return /^https?:$/.test(x.protocol) ? 'url("' + ref(x.href) + '")' : 'url("")'; } catch { return 'url("")'; }
+  });
+}
+
+export class Resources {
+  constructor(rec) { this.rec = rec; this.seen = new Map(); this.running = 0; this.queue = []; this.waiters = []; }
+
+  once(key, job) {
+    if (!this.seen.has(key)) this.seen.set(key, (async () => {
+      const old = await db.get('resources', [this.rec, key]);
+      if (old && !old.error) return old;
+      try { return await job(); } catch (e) { const r = { key, error: String(e && e.message || e), ...(e && e.info) }; await db.put('resources', [this.rec, key], r); return r; }
+    })());
+    return this.seen.get(key);
+  }
+  async slot(fn) {
+    if (this.running >= LIMIT) await new Promise(r => this.queue.push(r));
+    this.running++;
+    try { return await fn(); } finally { this.running--; const n = this.queue.shift(); if (n) n(); }
+  }
+  async fetch(url) {
+    return this.slot(async () => {
+      let res, buf;
+      try { res = await fetch(url, { credentials: 'include', cache: 'force-cache', signal: AbortSignal.timeout(TIMEOUT) }); if (res.ok) buf = await res.arrayBuffer(); }
+      catch (e) { throw Object.assign(new Error(e.name === 'TimeoutError' ? 'timeout' : 'blocked or unreachable'), { info: { url: shown(url) } }); }
+      if (!res.ok) throw Object.assign(new Error('HTTP ' + res.status), { info: { url: shown(url) } });
+      if (buf.byteLength > MAX) throw Object.assign(new Error('larger than 32 MB'), { info: { url: shown(url) } });
+      const mime = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+      // a sign-in page in place of a file
+      if (mime === 'text/html' && !/\.html?$/i.test(new URL(url).pathname)) throw Object.assign(new Error('answered with a web page'), { info: { url: shown(url) } });
+      return { buf, mime };
+    });
+  }
+  async store(key, url, buf, mime, kind) {
+    const sha = await sha256(buf);
+    if (!await db.has('blobs', [this.rec, sha])) await db.put('blobs', [this.rec, sha], new Blob([buf], { type: mime }));
+    const r = { key, kind, url: shown(url || ''), sha, mime, bytes: buf.byteLength };
+    await db.put('resources', [this.rec, key], r);
+    return r;
+  }
+  file({ key, url }) { return this.once(key, async () => { const { buf, mime } = await this.fetch(url); return this.store(key, url, buf, mime, 'file'); }); }
+  bytes({ key, dataUrl }) { return this.once(key, async () => { const res = await fetch(dataUrl), buf = await res.arrayBuffer(); return this.store(key, '', buf, (res.headers.get('content-type') || 'image/png').split(';')[0], 'file'); }); }
+  sheet({ key, url, text, base }) {
+    return this.once(key, async () => {
+      const load = async u => new TextDecoder().decode((await this.fetch(u)).buf);
+      const kids = [];
+      const css = await processCss(text ?? await load(url), base || url, u => {
+        const i = u.indexOf('#'), bare = i < 0 ? u : u.slice(0, i), k = hash(bare);
+        kids.push(this.file({ key: k, url: bare }));
+        return 'asset:~' + k + '~' + (i < 0 ? '' : u.slice(i));
+      }, load);
+      const r = await this.store(key, url, new TextEncoder().encode(css), 'text/css', 'sheet');
+      await Promise.all(kids);
+      return r;
+    });
+  }
+  async idle() { let n; do { n = this.seen.size; await Promise.all(this.seen.values()); } while (n !== this.seen.size); }
+}
