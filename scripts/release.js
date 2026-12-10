@@ -9,7 +9,8 @@ const ALLOWED = { 'manifest.json': /./, background: /\.js$/, content: /\.js$/, p
 const args = process.argv.slice(2), browsers = args.flatMap((x, i) => x === '--browser' ? [args[i + 1]] : []), pv = args.indexOf('--private');
 const SPEED = 'delay added to a click';
 const fail = m => { console.error('NOT RELEASED: ' + m); process.exit(1); };
-const files = (dir, base = '') => fs.readdirSync(path.join(dir, base), { withFileTypes: true }).flatMap(e => e.isDirectory() ? files(dir, path.posix.join(base, e.name)) : [path.posix.join(base, e.name)]).sort();
+// every file, except what macOS leaves in folders
+const files = (dir, base = '') => fs.readdirSync(path.join(dir, base), { withFileTypes: true }).filter(e => !/^(\.DS_Store$|\._)/.test(e.name)).flatMap(e => e.isDirectory() ? files(dir, path.posix.join(base, e.name)) : [path.posix.join(base, e.name)]).sort();
 (async () => {
   const version = JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8')).version;
   if (version !== require('../package.json').version) fail('manifest.json and package.json name different versions');
@@ -19,7 +20,7 @@ const files = (dir, base = '') => fs.readdirSync(path.join(dir, base), { withFil
   // private data: this computer's user, the author's name and address, any e-mail address or user folder, and --private words
   const git = k => { try { return execFileSync('git', ['config', k], { cwd: ROOT, encoding: 'utf8' }).trim(); } catch { return ''; } };
   const words = [os.userInfo().username, git('user.name'), git('user.email')].filter(x => x.length > 3).map(x => new RegExp(x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'));
-  words.push(/[\w.+-]+@[\w-]+\.(com|org|net|io)\b/i, /[A-Z]:[\\/]+Users[\\/]/i, ...(pv < 0 ? [] : fs.readFileSync(args[pv + 1], 'utf8').split(/\r?\n/).filter(Boolean).map(x => new RegExp(x, 'i'))));
+  words.push(/[\w.+-]+@[\w-]+\.(com|org|net|io)\b/i, /[A-Z]:[\\/]+Users[\\/]/i, /(^|[^\w.-])\/Users\/\w/m, ...(pv < 0 ? [] : fs.readFileSync(args[pv + 1], 'utf8').split(/\r?\n/).filter(Boolean).map(x => new RegExp(x, 'i'))));
   for (const [f, p] of all) { const t = fs.readFileSync(p, 'latin1'); for (const w of words) { const m = t.match(w); if (m) fail('private data in ' + f + ': ' + m[0]); } }
 
   const { entry, zip } = await import(pathToFileURL(path.join(EXT, 'package/zip.js')).href), entries = [];
@@ -30,7 +31,7 @@ const files = (dir, base = '') => fs.readdirSync(path.join(dir, base), { withFil
   const got = files(dir); if (got.join() !== all.map(([f]) => NAME + '/' + f).sort().join()) fail('the ZIP does not hold what it should');
   for (const [f, p] of all) if (!/\.txt$/.test(f) && !fs.readFileSync(path.join(dir, NAME, f)).equals(fs.readFileSync(p))) fail(f + ' changed in the ZIP');
   if (!args.includes('--no-tests')) for (const b of ['chromium', ...browsers]) {
-    const tests = fs.readdirSync(path.join(ROOT, 'tests/browser')).map(f => path.join(ROOT, 'tests/browser', f));
+    const tests = fs.readdirSync(path.join(ROOT, 'tests/browser')).filter(f => /\.test\.js$/.test(f)).map(f => path.join(ROOT, 'tests/browser', f));
     const run = (...x) => spawnSync(process.execPath, ['--test', '--test-concurrency=1', ...x], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, PXC_BROWSER: b, PXC_EXTENSION: path.join(dir, NAME) } });
     const r = run('--test-skip-pattern=' + SPEED, ...tests), n = k => (r.stdout.match(new RegExp('^ℹ ' + k + ' (\\d+)', 'm')) || [])[1];
     console.log(path.basename(b) + ': ' + n('pass') + ' of ' + n('tests') + ' tests passed');

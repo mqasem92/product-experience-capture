@@ -117,7 +117,7 @@
     if (mine && !drag && e.type === 'pointerover') mount();       // a menu or dialog may have opened since
     if (drag || mine || /^(mouseup|click|auxclick|dblclick)$/.test(e.type) && performance.now() - swallow < 60) {
       e.stopImmediatePropagation(); if (e.cancelable && !/^(wheel|pointermove|mousemove)$/.test(e.type)) e.preventDefault();
-      if (e.type === 'pointerdown' && e.button === 0 && e.isPrimary) { const r = host.getBoundingClientRect(), b = under(e); try { host.setPointerCapture(e.pointerId); } catch { /* the pointer is gone */ } drag = { x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, w: r.width, h: r.height, act: b && b.dataset.act }; }
+      if (e.type === 'pointerdown' && e.button === 0 && e.isPrimary && !(e.ctrlKey && /^Mac/.test(navigator.platform))) { const r = host.getBoundingClientRect(), b = under(e); try { host.setPointerCapture(e.pointerId); } catch { /* the pointer is gone */ } drag = { x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, w: r.width, h: r.height, act: b && b.dataset.act }; }
     }
   }
   let swallow = 0;

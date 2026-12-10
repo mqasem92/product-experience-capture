@@ -1,5 +1,11 @@
 CHANGES
 
+1.0.1
+- Mac: the shortcuts are now Control+Shift+1, 2 and 3. Pause was Command+Shift+3, which takes a
+  screenshot on a Mac instead, so the recording went on. Shortcuts you set yourself are kept.
+- Mac: Control+click, which is the right click there, is no longer recorded as a click.
+- Install instructions for Mac. Nothing changes on Windows.
+
 1.0.0
 - First official release. The same as 0.3.4.
 

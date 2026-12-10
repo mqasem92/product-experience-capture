@@ -95,6 +95,20 @@ for it. Clicks are drawn only from what was recorded: the element, and the point
 - Requests are read-only, for files the recorded pages use. Nothing is sent anywhere.
 - The `.pxcap` format refers to every screen and file by its SHA-256; readers should treat a package as untrusted.
 
+## Platforms
+
+The extension and its tools are the same on Windows and macOS; nothing is compiled, and Playwright, the only development dependency, supports Apple Silicon and Intel.
+What differs:
+
+- **Shortcuts.** Chromium turns `Ctrl` into Command on a Mac, and macOS keeps Command+Shift+3 to 6 for screenshots. The manifest therefore names `MacCtrl` for macOS, for
+  all three shortcuts: the same keys everywhere, and nobody used to Command for two of them reaches for the third. On an upgrade the browser moves a default nobody changed, and keeps a shortcut the user set.
+- **Control+click** is the right click on a Mac, but arrives as a press of the left button that no click follows. The recorder would have taken it for a press the page
+  swallowed, and the toolbar for a press on its button. Both ignore it there.
+- **Packaging** leaves out `.DS_Store` and `._*` files, unpacks with `unzip` instead of PowerShell, and looks for macOS user folders too.
+- **Tests** use `ControlOrMeta`, and no key that means something else on a Mac (End; the down arrow on a closed list).
+
+**Checked:** by reading the code, and on Windows with the browser reporting itself as a Mac (`tests/browser/platform.test.js`). **Not checked:** anything on a real Mac.
+
 ## Measured
 
 Windows 11 laptop, versions 0.3.1 to 0.3.4.

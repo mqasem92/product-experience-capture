@@ -36,11 +36,14 @@ something else later. Everything stays on your computer.
 | Google Chrome | Supported. Chrome does not let tests load extensions, so it is checked by hand |
 | Vivaldi, Opera, other Chromium browsers | Expected to work, not tested |
 
-Version 120 or later. Not for Firefox or Safari.
+Version 120 or later, on Windows and macOS (Apple Silicon and Intel). Not for Firefox or Safari.
+
+**macOS:** the same ZIP. The code was reviewed for macOS and the differences are covered by tests on Windows; it has **not yet been run on a Mac**.
 
 ## Install
 
 1. Download `product-experience-capture-<version>.zip` from the repository's Releases, and extract it to a folder that will stay where it is.
+   Windows: right-click it, **Extract All**. Mac: double-click it (Safari may have extracted it already).
 2. Open `chrome://extensions` (`edge://extensions`, `brave://extensions`) and turn on **Developer mode**.
 3. Choose **Load unpacked** and select the folder `product-experience-capture`, the one that contains `manifest.json`.
 4. Pin the extension: the puzzle icon in the browser's toolbar, then the pin.
@@ -61,6 +64,8 @@ If Developer mode cannot be turned on, your company manages the browser: ask you
 | Mark focus | Ctrl+Shift+1 | Click what matters; type a note or skip it. Again on the same screen: click a number to edit or delete a mark |
 | Capture | Ctrl+Shift+2 | Keeps the screen as it is now, for example a menu that opens on hover |
 | Pause or resume | Ctrl+Shift+3 | Nothing is captured while paused |
+
+On a Mac these are the **Control** key (⌃), not Command: ⌃⇧1, ⌃⇧2, ⌃⇧3. Shortcuts you set yourself are kept when you upgrade.
 
 Shortcuts are changed in the browser's extension settings. To add to an earlier recording, choose **Continue existing** before you start.
 
@@ -112,6 +117,7 @@ mail, visiting it while recording records it.
 - **Speed:** the limit is 50 ms added to a click (95th percentile) on a page of 15,000 elements. On an otherwise idle computer: Chromium and Brave 24 to 45 ms,
   Edge 40 to 49 ms, with single runs above the limit. On a busy computer 195 to 300 ms was measured in every browser.
 - **Memory:** saving 71 screens takes up to 170 MB for a moment, 213 screens up to 225 MB.
+- **macOS:** not yet run on a Mac (see [Browsers](#browsers)).
 - **Company-managed browsers** may not allow extensions outside their store.
 
 ## Development
@@ -126,7 +132,7 @@ tests/           unit and browser tests
 docs/            architecture and file format
 ```
 
-You need [Node.js](https://nodejs.org) 24 or later.
+You need [Node.js](https://nodejs.org) 24 or later, on Windows 11, or macOS 14 or later (Apple Silicon or Intel). The commands are the same on both.
 
 ```sh
 npm ci
@@ -140,7 +146,10 @@ npm run package          # release/product-experience-capture-<version>.zip, tes
 The tests run in Chromium. For another browser, set `PXC_BROWSER` to `msedge` or to the path of a Chromium browser. To test the ZIP in several:
 
 ```sh
+# Windows
 npm run package -- --browser msedge --browser "C:/Program Files/BraveSoftware/Brave-Browser/Application/brave.exe"
+# Mac
+npm run package -- --browser msedge --browser "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"
 ```
 
 **A new version:** change it in `extension/manifest.json` and `package.json`, and describe it in `release-files/CHANGELOG.txt`; packaging refuses otherwise.

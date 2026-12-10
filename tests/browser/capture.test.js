@@ -52,7 +52,7 @@ test('typing, dialogs, selects, keys: values, before and after', async () => {
     '<script>addEventListener("load",()=>{document.getElementById("new").onclick=()=>dlg.showModal();save.onclick=()=>{out.textContent="Saved "+document.getElementById("name").value;dlg.close()}})</script>');
   await begin();
   await page.click('#new'); await page.click('#name'); await page.keyboard.type('Customer'); await page.keyboard.press('Tab'); await page.keyboard.type('X');
-  await page.focus('#type'); await page.keyboard.press('ArrowDown'); await wait(1200);
+  await page.focus('#type'); await page.keyboard.press('ArrowRight'); await wait(1200);   // on a Mac, the down arrow would open the list
   await page.click('#chk'); await page.click('#save'); await wait(500);
   const { rec, visits } = await end(), a = acts(visits);
   assert.deepEqual(a.map(v => v.action.type + ':' + v.action.target.name), ['click:New', 'click:Name', 'enter:Second', 'select:Type', 'click:Active', 'click:Save']);

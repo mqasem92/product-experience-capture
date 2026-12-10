@@ -1,11 +1,13 @@
 PRODUCT EXPERIENCE CAPTURE: INSTALL AND UPGRADE
 
-Works in Google Chrome, Microsoft Edge, Brave and other Chromium browsers (version 120 or later).
+Works in Google Chrome, Microsoft Edge, Brave and other Chromium browsers (version 120 or later),
+on Windows and Mac. The Mac has had a code review, but no test on a real Mac yet.
 
 INSTALL
-1. Extract the ZIP to a folder that will stay where it is, for example
-   Documents\product-experience-capture. Do not delete that folder: the browser runs the
-   extension from it.
+1. Extract the ZIP to a folder that will stay where it is, for example in your Documents.
+      Windows  right-click the ZIP, "Extract All"
+      Mac      double-click the ZIP (Safari may have extracted it already)
+   Do not delete that folder: the browser runs the extension from it.
 2. Open the extensions page of your browser:
       Chrome   chrome://extensions
       Edge     edge://extensions
@@ -27,6 +29,7 @@ RECORD
    Pause, or choose "Ask before including tabs" in Settings, when that is not wanted.
    Menus that close when the pointer leaves them: use the keyboard.
       Ctrl+Shift+1 mark focus, Ctrl+Shift+2 capture, Ctrl+Shift+3 pause or resume
+   On a Mac, use the Control key, not Command.
    To add to an earlier recording, choose "Continue existing" before starting.
 3. Stop, then "Save file". You get one .pxcap file in your downloads. If some icons or images
    come from a site you have not allowed yet, you are asked first.

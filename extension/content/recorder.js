@@ -10,7 +10,7 @@
 (() => {
   const PXC = (globalThis.PXC ??= {});
   if (PXC.recorder) return;
-  const S = PXC.serializer;
+  const S = PXC.serializer, MAC = /^Mac/.test(navigator.platform);
   let top; try { top = window.top.PXC && window.top.PXC.serializer ? window.top : null; } catch { top = null; }   // same-origin frames share the top page's snapshot
   const serializer = () => (top && top !== window && top.PXC.serializer) || S;
   // Encoding and sending a snapshot waits until the page has had the event; order is kept, and a page that leaves sends at once.
@@ -145,7 +145,7 @@
   // ---- events (window, capture phase: before the page's own handlers) ----
   const on = {
     pointerdown(e) {
-      if (!e.isTrusted || e.button !== 0 || !e.isPrimary) return;
+      if (!e.isTrusted || e.button !== 0 || !e.isPrimary || MAC && e.ctrlKey) return;   // on a Mac, Control+click is the right click
       const el = targetOf(e); if (!el) return;
       noteField(el); pending = take('pointerdown'); pending.el = el; pending.desc = describe(el); pending.x = e.clientX; pending.y = e.clientY;
     },

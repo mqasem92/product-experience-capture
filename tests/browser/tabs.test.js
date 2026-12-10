@@ -20,7 +20,7 @@ test('tabs the user switches to or opens join; tabs never visited stay out, also
     await unseen.reload(); await wait(700); await unseen.evaluate(() => document.getElementById('k').click()); await wait(300); assert.ok(!(await (await toolbar(unseen)).host()));
     const fresh = await X.ctx.newPage(); await fresh.goto(A.url + '/fresh'); await fresh.click('#k'); await wait(400);          // typed into a new tab, used at once
     await one.bringToFront(); await wait(300);
-    const [behind] = await Promise.all([X.ctx.waitForEvent('page'), one.click('#bg', { modifiers: ['Control'] })]); await behind.waitForLoadState(); await wait(1200);
+    const [behind] = await Promise.all([X.ctx.waitForEvent('page'), one.click('#bg', { modifiers: ['ControlOrMeta'] })]); await behind.waitForLoadState(); await wait(1200);
     assert.deepEqual((await urls(X, rec)).sort(), ['/fresh', '/one', '/two'], 'neither the unseen tab nor the one opened behind');
     const [opened] = await Promise.all([X.ctx.waitForEvent('page'), one.click('#go')]); await opened.waitForLoadState(); await wait(900); await opened.click('#k'); await wait(300);
     await behind.bringToFront(); await wait(600); await behind.click('#k'); await wait(300); assert.equal((await session(X)).rec, rec);
