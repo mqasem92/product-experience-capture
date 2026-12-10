@@ -1,5 +1,5 @@
 'use strict';
-// Builds and verifies the release ZIP.   node scripts/release.js [--browser msedge|<path>]… [--private <file>] [--no-tests]
+// Builds and verifies the release ZIP.   npm run package -- [--browser msedge|<path>]… [--private <file>] [--no-tests]
 //
 // Only the folders listed here go in. The ZIP is then extracted, compared, scanned for private data, and the browser tests
 // run on what was extracted: in Chromium, and in each --browser. It takes its name only when all of that passed.

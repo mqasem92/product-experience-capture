@@ -1,5 +1,8 @@
 CHANGES
 
+1.0.0
+- First official release. The same as 0.3.4.
+
 0.3.4
 - A tab that joined the recording while its page was still loading could stop being recorded.
 - The preview could draw a screen without its styles when you moved on before the screen before

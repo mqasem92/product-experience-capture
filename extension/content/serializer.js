@@ -2,7 +2,7 @@
  * DOM serializer (content script, isolated world): one synchronous, read-only snapshot of the page.
  *
  *   PXC.serializer.snapshot()  → { tree, sheets, refs, inline, limits, roots, nodes, stats, ms }
- *     tree    the document in the capture.v1 node shape; every element carries data-capture-id
+ *     tree    the document as capture.v1 nodes (docs/PXCAP-FORMAT.md); every element carries data-capture-id
  *     sheets  [{ key, url?, text?, base }]  stylesheets; a <style> node refers to one with `css: key`
  *     refs    [{ key, url }]                files to fetch; attributes refer to them as asset:~key~
  *     inline  [{ key, dataUrl }]            bytes already at hand (canvas pixels, long data: URIs)

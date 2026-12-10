@@ -9,7 +9,7 @@ let X, A, B, id, ext;
 const a = {}, b = {};
 test.before(async () => { A = await serve(a); B = await serve(b); X = await launch(); id = await X.sw.evaluate(async () => { await chrome.storage.local.set({ settings: { tabs: 'ask' } }); return chrome.runtime.id; });   /* tabs are added by the user here: tabs.test.js has the other way */ ext = await X.ctx.newPage(); await ext.goto('chrome-extension://' + id + '/ui/report.html'); });
 test.after(async () => { await X.close(); await A.close(); await B.close(); });
-// the package of a recording, opened as the reader opens it
+// the package of a recording
 async function pack(rec) {
   const s = await ext.evaluate(async r => { const { build } = await import('/package/package.js'); const { blob } = await build(r); const u = new Uint8Array(await blob.arrayBuffer()); let t = ''; for (let i = 0; i < u.length; i += 8192) t += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(t); }, rec);
   const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'pxc-s-')), 'x.pxcap'); fs.writeFileSync(f, Buffer.from(s, 'base64')); return PKG.open(f);

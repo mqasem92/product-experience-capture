@@ -1,10 +1,13 @@
-# private
-/sandbox/
-# recordings and test output are private or derived
-*.pxcap
-!/integration/sample.pxcap
-/tests/.out/
 node_modules/
+# made by tests and packaging
+/tests/.out/
+/release/
+# recordings are private
+*.pxcap
+*.har
+# secrets
+.env*
+*.pem
 Thumbs.db
 desktop.ini
-/release/
+.DS_Store

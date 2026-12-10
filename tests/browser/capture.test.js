@@ -1,7 +1,6 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert'), path = require('path'), fs = require('fs');
 const { ROOT, serve, launch, flat, byId, textOf } = require('../lib.js');
-const { expand } = require('../pxcap.js');
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 const svg = c => ({ type: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><rect width="80" height="40" fill="' + c + '"/><circle cx="20" cy="20" r="14" fill="#fff"/></svg>' });
 const html = (body, head = '') => '<!doctype html><html><head><meta charset="utf-8"><title>Fixture</title><style>body{font:16px Arial;margin:20px}button,input,select{font:16px Arial;margin:4px;padding:6px}</style>' + head + '</head><body>' + body + '</body></html>';
@@ -111,13 +110,11 @@ test('fidelity and files: shadow DOM, styles, images, canvas', async () => {
   const nodes = flat(tree);
   for (const m of ['open', 'closed']) assert.ok(byId(tree, 'in-' + m), m + ' shadow root');
   assert.ok(byId(tree, 'inner'), 'same-origin frame');
-  const bufs = new Map(); for (const r of res) if (!r.error) bufs.set(r.key, { ...r, buf: await X.blob(rec, r.sha) });
-  const { buildPreviewHTML } = require(path.join(ROOT, 'preview.js'));
-  const ex = expand(tree, k => bufs.get(k) || null);
-  const out = buildPreviewHTML({ node_key: 'fixture', viewport: v.viewport, xmlns_map: {}, injected_fonts: [], dom: ex.dom, asset_hashes: ex.asset_hashes }, ex.assetStore);
-  const doc = require('zlib').gunzipSync(Buffer.from(out.match(/const DATA = "([^"]+)"/)[1], 'base64')).toString();
+  // the extension's own preview, at full size
   const p2 = await X.ctx.newPage(), asked = []; p2.on('request', r => { if (/^http/.test(r.url())) asked.push(r.url()); });
-  await p2.setContent(doc); await p2.waitForTimeout(500);
+  await p2.setViewportSize(v.viewport); await p2.goto(X.sw.url().replace('background/worker.js', 'ui/report.html'));
+  await p2.evaluate(async ([rec, id]) => { const { Preview } = await import('/ui/preview.js'), db = await import('/store/db.js'), v = await db.get('visits', [rec, id]), box = document.createElement('div'); document.body.replaceChildren(box); document.body.style.cssText = 'margin:0;padding:0;max-width:none;overflow:hidden'; box.style.cssText = 'position:fixed;left:0;top:0'; await new Preview(rec, box).show(v, v.viewport.width); }, [rec, v.id]);
+  await p2.waitForTimeout(700);
   const after = await p2.screenshot();
   const same = await p2.evaluate(async ([a, b]) => { const px = async s => { const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode(); const c = new OffscreenCanvas(i.width, i.height), g = c.getContext('2d'); g.drawImage(i, 0, 0); return g.getImageData(0, 0, i.width, i.height).data; }; const A = await px(a), C = await px(b); let d = 0; for (let i = 0; i < A.length; i += 4) if (Math.abs(A[i] - C[i]) + Math.abs(A[i + 1] - C[i + 1]) + Math.abs(A[i + 2] - C[i + 2]) > 30) d++; return 1 - d / (A.length / 4); }, [before.toString('base64'), after.toString('base64')]);
   fs.mkdirSync(path.join(ROOT, 'tests/.out'), { recursive: true }); fs.writeFileSync(path.join(ROOT, 'tests/.out/before.png'), before); fs.writeFileSync(path.join(ROOT, 'tests/.out/after.png'), after);

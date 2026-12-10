@@ -29,8 +29,8 @@ its stylesheet with `css: "<key>"`. `manifest.resources[key]` gives the file. A 
 
 **Fingerprint.** SHA-256 over `timeline.json` and the resource hashes. `intent.json` is not part of it, so editing a note does not change the recording.
 
-**Version 1.1** (Phase 2) added `tab`, `resumed`, `observed.navigation`, `target.shown`, the kinds `switch` and `pause`, and `intent.json`.
+**Version 1.1** added `tab`, `resumed`, `observed.navigation`, `target.shown`, the kinds `switch` and `pause`, and `intent.json`.
 
-Phase 3 changed nothing in the format. From 0.3.1 `recording.title` is the name the user gave, or else the title of the page the recording started on; it is not part of the fingerprint.
+The format has not changed since. From extension version 0.3.1 `recording.title` is the name the user gave, or else the title of the page the recording started on; it is not part of the fingerprint.
 
 **Never included:** passwords, card fields, hidden-input values, scripts, event handlers, token-like URL parameters.
