@@ -2,7 +2,7 @@
  * Local storage of recordings (IndexedDB, this extension only). Every record key starts with the recording id, so a
  * recording can be listed or discarded as a whole. Binary content is stored as Blobs, never Base64.
  *
- *   recordings  [rec]         { rec, title, started, … }
+ *   recordings  [rec]         { rec, title, host, started, stopped, ms, saved?, interrupted?, full?, … }
  *   visits      [rec, id]     one snapshot event: state hash, action, timing
  *   states      [rec, sha]    gzip of a DOM tree
  *   resources   [rec, key]    one referenced file or stylesheet: { url (redacted), status, sha, mime, bytes, error }
@@ -30,6 +30,8 @@ async function tx(store, mode, fn) {
 }
 const range = rec => IDBKeyRange.bound([rec], [rec, []]);
 
+/** the computer has no room left */
+export const isFull = e => !!e && e.name === 'QuotaExceededError';
 export const put = (store, key, value) => tx(store, 'readwrite', s => s.put(value, key));
 export const get = (store, key) => tx(store, 'readonly', s => s.get(key));
 export const has = async (store, key) => (await tx(store, 'readonly', s => s.count(key))) > 0;

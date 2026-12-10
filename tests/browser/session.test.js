@@ -54,8 +54,8 @@ test('files of a site without access are offered before saving, and join the pac
   icons['/i.svg'] = req => ({ body: svg, type: 'image/svg+xml', status: open || /image/.test(req.headers['sec-fetch-dest'] || '') ? 200 : 403, headers: { 'cache-control': 'no-store' } });
   const page = await openA('/icons', '<img src="' + C.url + '/i.svg?v=1"><button id="k">Go</button>'), rec = await X.start(page, {}); await wait(1200); await page.click('#k'); await wait(300); await X.stop();
   const p = await X.ctx.newPage(); await p.addInitScript(() => { chrome.permissions.request = async o => { window.asked = o.origins; return true; }; });
-  await p.goto('chrome-extension://' + id + '/ui/export.html?rec=' + rec); await p.waitForSelector('#lost:not([hidden])'); assert.match(await p.textContent('#what'), /1 file the page showed/);
-  open = true; await p.click('#fetch'); await p.waitForFunction(() => /All of them/.test(document.getElementById('what').textContent)); assert.equal((await p.evaluate(() => window.asked)).length, 1);
+  await p.goto('chrome-extension://' + id + '/ui/recordings.html?rec=' + rec); await p.waitForSelector('#lost'); assert.match(await p.textContent('#lost'), /1 file could not be saved/);
+  open = true; await p.click('#fetch'); await p.waitForFunction(() => !document.getElementById('lost')); assert.equal((await p.evaluate(() => window.asked)).length, 1);
   const q = await pack(rec); assert.equal(q.manifest.missing.length, 0); assert.ok(Object.values(q.manifest.resources).some(r => r.media_type === 'image/svg+xml')); assert.ok(!JSON.stringify(q.manifest).includes('v=1'));
   await p.close(); await page.close(); await C.close();
 });
@@ -112,7 +112,7 @@ test('focus markers: three marks with notes on one screen; the page notices noth
   await mid('#edit'); await page.mouse.down(); await page.mouse.up(); await page.keyboard.press('Escape'); await page.keyboard.press('z');
   await wait(200); await page.screenshot({ path: path.join(__dirname, '../.out/marking.png') });
   await page.keyboard.press('Escape'); await wait(300);
-  assert.deepEqual(await page.evaluate(() => seen), []); assert.equal(await page.evaluate(() => document.querySelectorAll('[popover]').length), 0);
+  assert.deepEqual(await page.evaluate(() => seen), []); assert.equal(await page.evaluate(() => document.querySelectorAll('[popover]').length), 1, 'only the toolbar is left');
   await page.click('#edit'); await wait(300); await X.stop();
   const p = await pack(rec);
   assert.deepEqual(shape(p)[0], ['t1', 'action', 'Edit']); assert.ok(p.visits.length <= 2);
@@ -140,9 +140,9 @@ test('feedback: counts, size, what is being saved, readiness', async () => {
   await page.click('#k'); await wait(300);
   const s = await call('status'); assert.ok(rec && s.session && s.screens >= 1 && s.actions === 1 && s.bytes > 0 && typeof s.pending === 'number' && Array.isArray(s.warnings));
   assert.match(await X.sw.evaluate(() => chrome.action.getBadgeText({})), /^\d+$/);
-  const st = await X.ctx.newPage(), errs = []; st.on('pageerror', e => errs.push(e.message)); await st.goto('chrome-extension://' + id + '/ui/popup.html?window=1'); await wait(900);
+  const st = await X.ctx.newPage(), errs = []; st.on('pageerror', e => errs.push(e.message)); await st.goto('chrome-extension://' + id + '/ui/popup.html'); await wait(900);
   assert.equal(await st.locator('#state').textContent(), 'Recording'); assert.equal(await st.locator('#screens').textContent(), String(s.screens)); await st.setViewportSize({ width: 330, height: 430 }); await st.screenshot({ path: path.join(__dirname, '../.out/status.png') });
-  await st.click('#stop'); await wait(1500); assert.equal(await st.locator('#lastTitle').textContent(), 'Ready to export'); assert.deepEqual(errs, []); await st.close();
+  await st.click('#stop'); await wait(1500); assert.equal(await st.locator('#state').textContent(), 'Recording ready'); assert.deepEqual(errs, []); await st.close();
   assert.equal(await X.sw.evaluate(() => chrome.action.getBadgeText({})), ''); await page.close();
 });
 

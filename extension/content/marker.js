@@ -10,12 +10,13 @@
   if (!PXC || !PXC.recorder || PXC.marker) return;
   const R = PXC.recorder, S = PXC.serializer;
   const up = n => n.parentElement || (n.getRootNode && n.getRootNode().host) || null;
-  let ui = null;   // { host, root, snap, marks, at (element under the pointer), widened, note (mark being annotated) }
+  let ui = null, dark = false;   // { host, root, snap, marks, at (element under the pointer), widened, note (mark being annotated) }
 
-  const CSS = `:host{all:initial!important;position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;overflow:hidden!important;z-index:2147483647!important;cursor:crosshair;display:block!important}
-    *{box-sizing:border-box;font:13px/1.45 system-ui,sans-serif}.box{position:fixed;border:2px solid #1f5fd6;background:#1f5fd61f;border-radius:4px;pointer-events:none}.box.done{border-color:#2e7d32;background:#2e7d3214}.box.done b{position:absolute;left:-2px;top:-20px;background:#2e7d32;color:#fff;padding:0 6px;border-radius:4px;font-weight:600;font-size:12px}
-    .bar,.note{position:fixed;background:#1c2430;color:#fff;border-radius:10px;box-shadow:0 8px 30px #0006;cursor:default}.bar{left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:14px;align-items:center;padding:9px 10px 9px 16px;white-space:nowrap}.bar span{color:#c5cede}
-    button{border:0;border-radius:7px;padding:6px 12px;background:#39424e;color:#fff;font-weight:600;cursor:pointer}button.go{background:#1f5fd6}.note{width:320px;padding:12px}.note p{margin:0 0 8px;color:#c5cede;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}textarea{width:100%;height:64px;border:0;border-radius:6px;padding:7px;color:#1c2430;background:#fff;resize:none}.note div{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}`;
+  const CSS = `:host{all:initial!important;position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;overflow:hidden!important;z-index:2147483647!important;cursor:crosshair;display:block!important;pointer-events:auto!important}
+    *{box-sizing:border-box;font:14px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}[hidden]{display:none!important}.ui{--s:#fff;--r:#f3f6f9;--i:#16202c;--f:#576575;--l2:#c9d1d9;display:contents}.ui.dark{--s:#212428;--r:#2a2e33;--i:#eceff2;--f:#a4adb7;--l2:#4a5159}
+    .box{position:fixed;border:2px solid #7f56e8;background:#7f56e814;border-radius:4px;pointer-events:none}.box.done{background:none}.box.done b{position:absolute;left:-10px;top:-10px;width:20px;height:20px;border-radius:50%;background:#7f56e8;color:#fff;text-align:center;font-weight:700;font-size:11.5px;line-height:20px}
+    .bar,.note{position:fixed;background:var(--s);color:var(--i);border:1px solid var(--l2);border-radius:10px;box-shadow:0 6px 20px #16202c33;cursor:default}.bar{left:50%;bottom:24px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;padding:6px 6px 6px 14px;white-space:nowrap}.bar strong{font-weight:600}.bar span{color:var(--f);font-size:13px}.bar span:empty{display:none}
+    button{border:1px solid var(--l2);border-radius:6px;padding:5px 12px;background:none;color:inherit;font-weight:600;cursor:pointer}button:hover{background:var(--r)}button.go,button.go:hover{background:#6d45d4;border-color:#6d45d4;color:#fff}.note{width:288px;padding:12px}.note p{margin:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}textarea{width:100%;height:56px;border:1px solid var(--l2);border-radius:6px;padding:7px 9px;margin:8px 0;color:var(--i);background:var(--r);resize:none;outline-color:#7f56e8}.note div{display:flex;gap:8px;justify-content:flex-end}`;
   const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 
   function under(x, y) {
@@ -46,7 +47,7 @@
   function annotate(m) {
     ui.note = m; const n = ui.noteBox; n.hidden = false; n.querySelector('p').textContent = m.el ? m.mark.target.name || 'Marked' : 'The whole screen'; ui.text.value = '';
     const r = m.el ? m.el.getBoundingClientRect() : { left: innerWidth / 2 - 160, bottom: innerHeight / 2 - 70 };
-    n.style.left = Math.max(8, Math.min(innerWidth - 328, r.left)) + 'px'; n.style.top = Math.max(8, Math.min(innerHeight - 220, r.bottom + 8)) + 'px';
+    n.style.left = Math.max(8, Math.min(innerWidth - 296, r.left)) + 'px'; n.style.top = Math.max(8, Math.min(innerHeight - 220, r.bottom + 8)) + 'px';
     ui.text.focus({ preventScroll: true }); draw();
   }
   function noted(keep) {
@@ -88,14 +89,14 @@
 
   function open() {
     if (ui) return;
-    const snap = R.take('mark'); R.hold(true);                     // the screen first: drawing may close a menu
+    const snap = R.take('mark'); R.hold(true); PXC.toolbar?.marking(true);   // the screen first: drawing may close a menu
     const host = document.createElement('div'), root = host.attachShadow({ mode: 'closed' }); S.excluded.add(host);
-    const style = make('style'); style.textContent = CSS;
+    const sheet = new CSSStyleSheet(); sheet.replaceSync(CSS); root.adoptedStyleSheets = [sheet]; const wrap = make('div', 'ui' + (dark ? ' dark' : ''));
     const hover = make('div', 'box'), bar = make('div', 'bar'), noteBox = make('div', 'note'), text = make('textarea'), count = make('span');
     const button = (label, act, cls) => { const b = make('button', cls, label); b.dataset.do = act; return b; };
-    bar.append(make('strong', '', 'Click what matters'), make('span', '', '↑ ↓ wider, narrower'), count, button('Whole screen', 'screen'), button('Done', 'done', 'go'));
+    bar.append(make('strong', '', 'Click what matters'), make('span', '', '↑ ↓ wider or narrower'), count, button('Whole screen', 'screen'), button('Done', 'done', 'go'));
     text.placeholder = 'Why it matters (optional)'; const row = make('div'); row.append(button('No note', 'skip'), button('Save', 'save', 'go')); noteBox.append(make('p'), text, row); noteBox.hidden = true;
-    const hide = make('style'); hide.textContent = '[hidden]{display:none!important}'; root.append(style, hide, hover, bar, noteBox);
+    wrap.append(hover, bar, noteBox); root.append(wrap);
     ui = { host, root, snap, marks: [], at: null, base: null, hover, count, noteBox, text, note: null };
     for (const t of TYPES) window.addEventListener(t, handle, { capture: true, passive: false });
     window.addEventListener('scroll', draw, true);
@@ -110,9 +111,11 @@
     const u = ui; ui = null;
     for (const t of TYPES) window.removeEventListener(t, handle, { capture: true });
     window.removeEventListener('scroll', draw, true);
-    u.host.remove(); R.hold(false);
+    u.host.remove(); R.hold(false); PXC.toolbar?.marking(false);
     if (!u.snap.done) { u.snap.done = true; R.send({ t: 'aside', id: u.snap.id, reason: 'nothing marked' }); }
   }
+  const look = t => { dark = t === 'dark' || t !== 'light' && matchMedia('(prefers-color-scheme:dark)').matches; };
+  look(); chrome.storage.local.get('settings').then(x => look(x.settings && x.settings.theme), () => {}); chrome.storage.onChanged.addListener((c, a) => { if (a === 'local' && c.settings) look(c.settings.newValue.theme); });
   PXC.marker = { open, close };
   chrome.runtime.onMessage.addListener((m, _s, reply) => { if (m.to === 'page' && m.t === 'mark') { open(); reply(true); } });
 })();

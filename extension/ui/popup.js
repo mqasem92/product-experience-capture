@@ -1,57 +1,58 @@
+/** The popup: one state at a time, drawn from the service worker's status. */
 import { relatedSite, siteAccess } from './sites.js';
-const $ = id => document.getElementById(id), ask = async m => { const r = await chrome.runtime.sendMessage(m); if (r && r.error) throw new Error(r.error); return r; };
-const own = new URLSearchParams(location.search).has('window');                 // the small status window
-let [tab] = own ? [] : await chrome.tabs.query({ active: true, currentWindow: true });
+import { $, ask, el, icon, theme, settings, setSetting, many, mb, clock, words } from './common.js';
+await theme();
+const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
 let url = null; try { url = new URL(tab.url); } catch { /* no address */ }
-const usable = !!url && /^https?:$/.test(url.protocol), related = usable ? relatedSite(url) : null;
-const mb = n => (n / 1e6).toFixed(n < 1e7 ? 1 : 0), many = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+const usable = !!url && /^https?:$/.test(url.protocol), set = await settings();
+const keys = Object.fromEntries((await chrome.commands.getAll()).map(c => [c.name, c.shortcut]));
 const say = t => { $('message').textContent = t; };
-let st = null;
+$('library').append(icon('library')); $('settings').append(icon('settings'));
+const page = async q => { await chrome.tabs.create({ url: chrome.runtime.getURL('ui/recordings.html' + q) }); window.close(); };
+$('library').onclick = () => page(''); $('settings').onclick = () => page('#settings');
 
+// the popup may close while the browser asks for access: the service worker then continues by itself
+async function withAccess(then, m) {
+  ask({ t: 'await-permission', then, ...m, at: Date.now() });
+  if (!await chrome.permissions.request({ origins: m.origins })) return show();      // asks only if not yet given
+  await ask({ t: then, ...m }); window.close();
+}
+const act = fn => async e => { const b = e.currentTarget; say(''); b.disabled = true; try { await fn(); } catch (x) { say(x.message[0].toUpperCase() + x.message.slice(1) + '.'); } b.disabled = false; await show(); };
+const start = rec => withAccess('start', { tabId: tab.id, reload: set.reload, origins: siteAccess(url, set.related), ...(rec ? { rec } : {}) });
+const button = (cls, label, fn, ic, key, id) => el('button.' + cls.split(' ').join('.') + (id ? '#' + id : ''), { onclick: act(fn), ...(keys[key] ? { title: keys[key] } : {}) }, ic ? icon(ic) : null, label);
+const facts = st => el('div.facts', null, [[st.screens, 'screen'], [st.actions, 'action'], [st.marks, 'mark']].map(([n, w]) => el('span', null, el('b#' + w + 's', null, String(n)), w + (n === 1 ? '' : 's'))), el('span', null, el('b', null, mb(st.bytes)), 'MB'));
+let seenTo = null;
+const trail = st => { const first = st.trail.length ? st.trail[0].n : 1, t = el('div.trail', { 'aria-label': many(st.screens, 'screen') + ' captured' }, first > 1 ? el('span', null, '+' + (first - 1)) : null, st.trail.map((x, i) => el('i' + (x.marked ? '.m' : '') + (seenTo !== null && x.n > seenTo ? '.new' : ''), null, String(x.n)))); seenTo = st.screens; return t; };
+const title = (t, sub) => [el('p.big#state', null, t), sub ? el('p.soft', null, sub) : null];
+
+function view(st) {
+  const s = st.session;
+  if (s) {
+    if (s.stopping) return [...title('Saving your recording', (st.pending ? many(st.pending, 'file') + ' left. ' : '') + 'You can keep working.'), el('div.prog', null, el('i'))];
+    const away = usable && st.where !== 'recorded' ? st.where : null, off = s.paused || !!away;
+    const b = (cls, label, t, ic, key, id, dis) => { const x = button(cls, label, t, ic, key, id); x.disabled = !!dis; return x; };
+    return [el('div.row', null, el('span.chip#state', null, el(s.paused ? 'i.pz' : 'i.dot'), s.paused ? 'Paused' : 'Recording'), el('span.time#time')), trail(st),
+      el('p.latest', null, s.paused ? 'Nothing is captured until you resume' : st.latest ? 'Latest: ' + words(st.latest) : 'Waiting for your first action'),
+      away ? el('div.note#outside', null, el('b', null, away === 'tab' ? 'This tab isn’t being recorded' : 'This site isn’t being recorded'), url.hostname + (away === 'tab' ? '. New tabs stay out until you add them.' : ' is outside this recording.'), el('br'), button('go', away === 'tab' ? 'Record this tab too' : 'Include this site', () => withAccess('include', { tabId: tab.id, origins: siteAccess(url, false) }), null, null, 'include')) : null,
+      st.warnings.some(w => /^Problem/.test(w)) ? el('div.note', null, el('b', null, 'Something could not be saved'), 'The recording goes on. See Recordings afterwards.') : null,
+      facts(st),
+      el('div.pair', null, b('gh', 'Capture', async () => { await ask({ t: 'capture' }); say('Screen captured.'); }, 'capture', 'capture', 'capture', off), b('gh focus', 'Mark focus', async () => { await ask({ t: 'mark' }); window.close(); }, 'focus', 'mark', 'mark', off),
+        s.paused ? b('gh', 'Resume', () => ask({ t: 'resume' }), 'resume', 'pause', 'pause') : b('gh', 'Pause', () => ask({ t: 'pause' }), 'pause', 'pause', 'pause'), b('danger', 'Stop', () => { const p = ask({ t: 'stop' }); return Promise.race([p, new Promise(r => setTimeout(r, 200))]); }, 'stop', null, 'stop')),
+      el('div.saved', null, st.pending ? el('span', null, 'Saving ' + many(st.pending, 'file')) : el('span.all', null, icon('check'), 'All saved'), st.hidden || !set.toolbar ? el('button.lk', { onclick: act(async () => { await setSetting('toolbar', true); set.toolbar = true; const { toolbar } = await chrome.storage.local.get('toolbar'); await chrome.storage.local.set({ toolbar: { ...toolbar, hidden: false } }); window.close(); }) }, 'Show toolbar') : null)];
+  }
+  if (st.full) return [...title('Recording stopped: no space left', 'Your ' + many(st.screens, 'screen') + ' ' + (st.screens === 1 ? 'is' : 'are') + ' safe.'), button('go wide', 'Free up space', () => page('')), el('div.pair', null, button('gh', 'Review', () => page('?rec=' + st.rec)), usable ? button('gh', 'Continue', () => start(st.rec)) : null), usable ? el('p.fine', null, el('button.lk', { onclick: act(() => start()) }, 'Start a new recording')) : null];
+  if (st.fresh) return [el('div.row', null, el('div', null, ...title('Recording ready', clock(st.ms) + ' on ' + st.host)), el('span.okc', null, icon('check'))), trail(st), st.warnings.length ? el('p.latest', { title: st.warnings.join('. ') }, st.warnings.join('. ')) : null, facts(st),
+    ...(st.screens ? [(() => { const b = button('go', 'Save file', () => page('?rec=' + st.rec + '&save=1'), 'save', null, 'save'); b.style.width = '100%'; return b; })()] : []), el('div.pair', null, button('gh', 'Review', () => page('?rec=' + st.rec), null, null, 'review'), button('gh', 'New recording', () => ask({ t: 'seen' }), null, null, 'new'))];
+  if (!usable) return title('This page can’t be recorded', 'Open the product you want to record, then come back here.');
+  if (st.declined) return [...title('Access is needed to record', 'The browser asks before ' + url.hostname + ' can be recorded.'), button('go wide', 'Ask again', () => start(), null, null, 'start'), el('p.fine', null, 'Nothing was recorded.')];
+  return [...title('Ready to record', url.hostname), st.interrupted ? el('div.note', null, el('b', null, 'A recording was interrupted'), many(st.screens, 'screen') + ' of “' + st.title + '” ' + (st.screens === 1 ? 'is' : 'are') + ' safe. ', el('button.lk', { onclick: () => page('?rec=' + st.rec) }, 'Open it')) : null,
+    button('go wide', 'Start recording', () => start(), null, null, 'start'), el('p.fine', null, (set.reload ? 'The page reloads first. ' : '') + 'Everything stays on this computer.')];
+}
+let st = null, drawn = '';
 async function show() {
   try { st = await ask({ t: 'status' }); } catch { return; }
-  const s = st.session, now = Date.now();
-  document.body.className = !s ? '' : s.stopping ? 'saving' : s.paused ? 'paused' : 'rec';
-  $('idle').hidden = !!s || own; $('busy').hidden = !s; $('done').hidden = !!s || !st.rec;
-  $('state').textContent = !s ? 'Product Experience Capture' : s.stopping ? 'Finishing' : s.paused ? 'Paused' : 'Recording';
-  $('time').textContent = '';
-  if (s) {
-    const n = Math.floor(((s.paused ? s.pausedAt : now) - s.started - s.pausedMs) / 1000); $('time').textContent = Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
-    $('screens').textContent = st.screens; $('actions').textContent = st.actions; $('marks').textContent = st.marks; $('size').textContent = mb(st.bytes);
-    const ago = st.last ? Math.round((now - st.last) / 1000) : null;
-    $('activity').className = st.pending ? 'work' : '';
-    $('activity').textContent = (st.pending ? 'Saving ' + many(st.pending, 'file') + '…' : st.screens ? 'Everything is saved.' : 'Waiting for your first action.') + (ago !== null ? ' Last screen ' + (ago < 2 ? 'just now' : ago < 90 ? ago + ' s ago' : Math.round(ago / 60) + ' min ago') + '.' : '');
-    $('warnings').hidden = !st.warnings.length; $('warnings').replaceChildren(...st.warnings.map(w => { const l = document.createElement('li'); l.textContent = w; return l; }));
-    const out = !own && usable && !s.stopping && st.where !== 'recorded';
-    $('outside').hidden = !out; if (out) { $('outsideText').textContent = (st.where === 'tab' ? 'This tab is not part of the recording: ' : 'This site is not part of the recording: ') + url.hostname; $('include').textContent = st.where === 'tab' ? 'Record this tab too' : 'Include this site'; }
-    $('pause').textContent = s.paused ? 'Resume' : 'Pause';
-    const off = s.paused || s.stopping || (!own && st.where !== 'recorded'); $('capture').disabled = $('mark').disabled = off; $('pause').disabled = $('stop').disabled = !!s.stopping; $('window').hidden = own;
-  } else if (st.rec) {
-    $('lastTitle').textContent = st.interrupted ? 'A recording was interrupted' : 'Ready to export';
-    $('lastFacts').textContent = [st.title, many(st.screens, 'screen'), many(st.actions, 'action'), mb(st.bytes) + ' MB', ...st.warnings].join(' · ');
-    $('continue').hidden = !st.interrupted || !usable; $('export').disabled = !st.screens;
-  }
+  const key = JSON.stringify(st), focus = document.activeElement && document.activeElement.id;
+  if (key !== drawn) { drawn = key; document.body.className = !st.session ? '' : st.session.stopping ? 'saving' : st.session.paused ? 'paused' : 'rec'; $('main').replaceChildren(...view(st).filter(Boolean)); if (focus && $(focus)) $(focus).focus(); }
+  const s = st.session; if (s && $('time')) $('time').textContent = clock((s.paused ? s.pausedAt : Date.now()) - s.started - s.pausedMs);
 }
-const act = (id, fn) => { $(id).onclick = async () => { say(''); try { await fn(); } catch (e) { say(e.message[0].toUpperCase() + e.message.slice(1) + '.'); } await show(); }; };
-// the popup may close while Chrome asks for access: the service worker then continues by itself
-async function withAccess(then, m) {
-  const origins = m.origins; ask({ t: 'await-permission', then, ...m, at: Date.now() });
-  if (!await chrome.permissions.request({ origins })) throw new Error('site access is needed to record this page');      // asks only if not yet given
-  await ask({ t: then, ...m });
-}
-$('site').textContent = usable ? url.hostname : 'This page cannot be recorded';
-$('start').disabled = !usable; $('relatedRow').hidden = !related; $('relatedName').textContent = related ? '(*.' + related + ')' : '';
-const here = () => siteAccess(url, $('related').checked);
-act('start', async () => { const reload = $('reload').checked; await withAccess('start', { tabId: tab.id, reload, origins: here() }); if (!reload) window.close(); });
-act('continue', async () => { await withAccess('start', { tabId: tab.id, origins: here(), rec: st.rec }); window.close(); });
-act('include', async () => { await withAccess('include', { tabId: tab.id, origins: siteAccess(url, false) }); window.close(); });
-act('capture', async () => { await ask({ t: 'capture' }); say('Screen captured.'); });
-act('mark', async () => { await ask({ t: 'mark' }); if (!own) window.close(); });
-act('pause', () => ask({ t: st.session && st.session.paused ? 'resume' : 'pause' }));
-act('stop', async () => { say('Saving the final screen…'); const p = ask({ t: 'stop' }); await new Promise(r => setTimeout(r, 150)); show(); await p; say('Recording saved.'); });
-act('discard', async () => { if (confirm('Discard this recording? It cannot be brought back.')) await ask({ t: 'discard', rec: st.rec }); });
-$('window').onclick = async () => { await chrome.windows.create({ url: chrome.runtime.getURL('ui/popup.html?window=1'), type: 'popup', width: 340, height: 430 }); window.close(); };
-$('export').onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL('ui/export.html?rec=' + st.rec) });
-$('report').onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL('ui/report.html') });
-chrome.commands.getAll().then(l => { const k = n => (l.find(c => c.name === n) || {}).shortcut; const t = [['capture', 'capture'], ['mark', 'mark'], ['pause', 'pause']].filter(([n]) => k(n)).map(([n, w]) => k(n) + ' ' + w); $('keys').textContent = t.length ? 'Keys: ' + t.join(' · ') : ''; });
-show(); setInterval(show, 700);
+await show(); setInterval(show, 700);

@@ -1,8 +1,8 @@
 {
   "name": "product-experience-capture",
   "private": true,
-  "version": "0.1.0",
-  "description": "Chrome extension that records product journeys as compact, editable .pxcap packages",
+  "version": "0.3.0",
+  "description": "Chromium extension that records product journeys as compact, editable .pxcap packages",
   "license": "UNLICENSED",
   "engines": { "node": ">=24" },
   "scripts": {

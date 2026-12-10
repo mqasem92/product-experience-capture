@@ -2,7 +2,7 @@
  * Service worker: the recording session. Chrome can stop it at any time, so every event is written to IndexedDB before it
  * is acknowledged, and the session itself lives in chrome.storage.session:
  *
- *   { rec, tabs, current, scope, started, paused?, pausedAt?, pausedMs, gap?, stopping? }
+ *   { rec, tabs, current, scope, started, paused?, pausedAt?, pausedMs, gap?, stopping? }      (pausedMs starts below zero when a recording is continued)
  *     tabs     the tabs being recorded: the first one, tabs opened from them, and tabs the user adds. Never any other
  *     current  the recorded tab in front (a change of it is a tab switch)
  *     scope    the sites of this recording (match patterns); pages elsewhere are not recorded, even in a recorded tab
@@ -10,15 +10,16 @@
 import * as db from '../store/db.js';
 import { Resources, sha256 } from './resources.js';
 import { inScope } from '../ui/sites.js';
+import { journey } from '../package/journey.js';
 
-const SCRIPTS = ['content/serializer.js', 'content/recorder.js'];
+const SCRIPTS = ['content/serializer.js', 'content/toolbar.js', 'content/recorder.js', 'content/marker.js']   /* the toolbar first: it keeps its own clicks from everyone else */;
 const session = async () => (await chrome.storage.session.get('session')).session || null;
 // one at a time: several events can change the session at once
 let editing = Promise.resolve();
 const edit = fn => { const p = editing.then(async () => { const s = await session(), n = s && await fn(s); if (n) await chrome.storage.session.set({ session: n }); return n || s; }); editing = p.catch(() => {}); return p; };
 const endSession = () => (editing = editing.then(() => chrome.storage.session.set({ session: null })));
 let resources = null;
-const resourcesFor = rec => (resources && resources.rec === rec ? resources : (resources = new Resources(rec, () => refresh())));
+const resourcesFor = rec => (resources && resources.rec === rec ? resources : (resources = new Resources(rec, () => refresh(), () => halt(rec))));
 
 // one event at a time, in the order received
 let chain = Promise.resolve();
@@ -27,37 +28,52 @@ const gzip = async text => new Blob([await new Response(new Blob([text]).stream(
 const toPage = (tabId, m, opt) => chrome.tabs.sendMessage(tabId, { to: 'page', ...m }, opt).catch(() => null);
 const failed = (rec, where, message) => db.update('recordings', [rec], r => r && { ...r, errors: [...(r.errors || []), { where, message }] });
 const kept = v => !['provisional', 'aside'].includes(v.kind);
-const screensOf = l => { const k = l.filter(kept); return k.some(v => v.kind === 'action') ? k.filter(v => v.kind !== 'initial') : k; };   // what the package will hold
 
-// ---- feedback: the badge, and the status the popup shows ----
-async function status() {
-  const s = await session(), { last } = await chrome.storage.local.get('last');
-  const rec = s ? s.rec : last, head = rec && await db.get('recordings', [rec]);
-  if (!head) return { session: null };
-  const visits = await db.all('visits', rec), res = await db.all('resources', rec), shas = new Set(), sizes = new Map();
+// ---- what a recording holds: for the popup, the toolbar and the Recordings page ----
+async function summary(rec, head) {
+  const all = await db.all('visits', rec), visits = all.filter(v => !v.removed), res = await db.all('resources', rec), marks = await db.all('marks', rec), shas = new Set(), sizes = new Map();
   let bytes = 0;
   for (const v of visits) if (kept(v)) sizes.set(v.state, v.probe.gz);
   for (const n of sizes.values()) bytes += n;
   for (const r of res) if (r.sha && !shas.has(r.sha)) { shas.add(r.sha); bytes += r.kind === 'sheet' ? r.bytes * 0.2 : r.bytes; }
   // a file the page itself loaded but that could not be saved; files nobody used are not worth a warning
   const lost = res.filter(r => r.error && head.loaded && head.loaded[r.key] !== undefined && head.loaded[r.key] < 400).length;
-  const good = screensOf(visits).sort((a, b) => a.at - b.at), w = s ? await place(s) : null;
-  return { session: s, rec, title: head.title, interrupted: !!head.interrupted, stopped: head.stopped, where: w,
-    screens: good.length, actions: good.filter(v => v.kind === 'action').length, marks: (await db.all('marks', rec)).length, bytes: Math.round(bytes),
-    last: good.length ? good.at(-1).at : null, pending: res.filter(r => r.pending).length,
+  const good = await journey(all, marks), last = good.at(-1);
+  return { rec, title: head.title, host: head.host, started: head.started, stopped: head.stopped, ms: head.ms || 0, saved: head.saved || null, interrupted: !!head.interrupted, full: !!head.full,
+    screens: good.length, actions: good.filter(v => v.kind === 'action').length, marks: good.reduce((n, v) => n + v.marks.length, 0), bytes: Math.round(bytes), pending: res.filter(r => r.pending).length,
+    last: last ? last.at : null, latest: last ? { kind: last.kind, action: last.action && { type: last.action.type, key: last.action.key, name: last.action.target && last.action.target.name } } : null,
+    trail: good.slice(-8).map((v, i) => ({ n: Math.max(0, good.length - 8) + i + 1, marked: v.marks.length > 0 })),
     warnings: [...(lost ? [lost + ' file' + (lost > 1 ? 's' : '') + ' could not be saved'] : []), ...new Set((head.errors || []).map(e => 'Problem: ' + e.message)), ...new Set(good.flatMap(v => v.limits || []))] };
 }
+async function status() {
+  const s = await session(), { last, fresh, toolbar } = await chrome.storage.local.get(['last', 'fresh', 'toolbar']), { pending } = await chrome.storage.session.get('pending');
+  const rec = s ? s.rec : last, head = rec && await db.get('recordings', [rec]);
+  const more = { count: (await db.list('recordings')).length, declined: !s && !!pending && Date.now() - pending.at < 300000, hidden: !!(toolbar && toolbar.hidden) };
+  if (!head) return { session: null, ...more };
+  return { session: s, ...more, fresh: !s && fresh === rec, where: s ? await place(s) : null, ...await summary(rec, head) };
+}
+async function recordings() {
+  const s = await session(), out = [];
+  for (const h of await db.list('recordings')) out.push({ ...await summary(h.rec, h), now: !!s && s.rec === h.rec });
+  return out.sort((a, b) => b.started - a.started);
+}
+// ---- feedback: the badge and the floating toolbar ----
 // where the user is: 'recorded' | 'site' (a recorded tab on a site outside this recording) | 'tab' (a tab that is not part of it)
 async function place(s) {
   const [t] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
   if (!t || (t.url || '').startsWith(chrome.runtime.getURL(''))) return 'recorded';
   return !s.tabs.includes(t.id) ? 'tab' : t.url && inScope(s.scope, t.url) ? 'recorded' : 'site';
 }
+const count = async rec => (await journey(await db.all('visits', rec), await db.all('marks', rec))).length;
+const barOf = async s => ({ state: s.stopping ? 'saving' : s.paused ? 'paused' : 'recording', started: s.started, pausedMs: s.pausedMs, pausedAt: s.pausedAt, screens: await count(s.rec), files: resources ? resources.open : 0 });
+async function bars(s, bar) { if (!s) return; const b = bar || await barOf(s); for (const t of s.tabs) toPage(t, { t: 'bar', bar: b }, { frameId: 0 }); }
+const elapsed = s => (s.paused ? s.pausedAt : Date.now()) - s.started - s.pausedMs;
 let flash = 0;
 async function badge() {
   const s = await session();
+  await bars(s);
   if (!s) { await chrome.action.setBadgeText({ text: '' }); await chrome.action.setTitle({ title: 'Product Experience Capture' }); return; }
-  const n = screensOf(await db.all('visits', s.rec)).length, w = await place(s), files = resources ? resources.open : 0;
+  const n = await count(s.rec), w = await place(s), files = resources ? resources.open : 0;
   const [text, color, title] = s.stopping ? ['…', '#1565c0', 'Finishing: saving the last files'] : s.paused ? ['II', '#757575', 'Paused · ' + n + ' screens']
     : w === 'site' ? ['!', '#ef6c00', 'This site is not part of the recording: open this menu to include it'] : w === 'tab' ? [String(n), '#9e9e9e', 'This tab is not being recorded']
       : [n ? String(n) : 'REC', Date.now() < flash ? '#2e7d32' : files ? '#1565c0' : '#c62828', 'Recording · ' + n + ' screens' + (files ? ' · saving ' + files + ' files' : '')];
@@ -145,8 +161,10 @@ async function begin(tabId, { reload = false, origins = null, rec: again = null 
   const scope = origins ? origins : granted;
   const rec = again || new Date().toISOString().replace(/[-:.TZ]/g, '').slice(0, 14) + '-' + crypto.randomUUID().slice(0, 4);
   await register(scope);
-  await chrome.storage.session.set({ session: { rec, tabs: [tabId], current: tabId, scope: scope.length ? scope : [url.protocol + '//' + url.hostname + '/*'], started: Date.now(), pausedMs: 0, ...(again ? { gap: true } : {}) } });
-  if (again) await db.update('recordings', [rec], r => ({ ...r, interrupted: false, stopped: undefined }));
+  const old = again && await db.get('recordings', [again]), { toolbar } = await chrome.storage.local.get('toolbar');
+  await chrome.storage.local.set({ last: rec, fresh: null, toolbar: { ...toolbar, hidden: false } }); await setPending(null);
+  await chrome.storage.session.set({ session: { rec, tabs: [tabId], current: tabId, scope: scope.length ? scope : [url.protocol + '//' + url.hostname + '/*'], started: Date.now(), pausedMs: -(old && old.ms || 0), ...(again ? { gap: true } : {}) } });
+  if (again) await db.update('recordings', [rec], r => ({ ...r, interrupted: false, full: false, saved: null, stopped: undefined }));
   else await db.put('recordings', [rec], { rec, title: tab.title, host: url.host, started: Date.now(), extension: chrome.runtime.getManifest().version });
   if (reload) await chrome.tabs.reload(tabId);
   else { await inject(tabId); await toPage(tabId, { t: 'start', initial: true }); }
@@ -184,19 +202,34 @@ async function finish() {
   await chain;
   for (const t of s.tabs) await toPage(t, { t: 'stop' });
   const R = resourcesFor(s.rec); await R.restore();
-  await Promise.race([R.idle(), new Promise(r => setTimeout(r, 60000))]);
-  await db.update('recordings', [s.rec], r => ({ ...r, stopped: Date.now() }));
-  await chrome.storage.local.set({ last: s.rec });
+  await Promise.race([R.idle().catch(() => {}), new Promise(r => setTimeout(r, 60000))]);
+  if (!await session()) return s.rec;                             // out of space meanwhile
+  await db.update('recordings', [s.rec], r => ({ ...r, stopped: Date.now(), ms: elapsed(s) }));
+  await chrome.storage.local.set({ last: s.rec, fresh: s.rec });
   await endSession();
+  const sum = await summary(s.rec, await db.get('recordings', [s.rec]));
+  await bars(s, { state: sum.screens ? 'done' : 'gone', rec: s.rec, screens: sum.screens, bytes: sum.bytes });
   await chrome.scripting.unregisterContentScripts({ ids: ['pxc'] }).catch(() => {});
   await badge();
   return s.rec;
+}
+// The computer is out of space: the recording ends with what was saved, and can be continued later.
+async function halt(rec) {
+  const s = await session(); if (!s || s.rec !== rec) return;
+  await endSession();
+  for (const t of s.tabs) toPage(t, { t: 'stop' });
+  await bars(s, { state: 'full' });
+  await chrome.scripting.unregisterContentScripts({ ids: ['pxc'] }).catch(() => {});
+  await chrome.storage.local.set({ last: rec, fresh: null }).catch(() => {});
+  await db.update('recordings', [rec], r => r && { ...r, stopped: Date.now(), ms: elapsed(s), interrupted: true, full: true }).catch(() => {});
+  await badge();
 }
 export async function discard(rec) {
   const s = await session(); if (s && s.rec === rec) return null;
   await db.discard(rec);
   const rest = (await db.list('recordings')).sort((a, b) => a.started - b.started).at(-1);
-  await chrome.storage.local.set({ last: rest ? rest.rec : null }); return true;
+  const { last, fresh } = await chrome.storage.local.get(['last', 'fresh']);
+  await chrome.storage.local.set({ last: last === rec ? (rest ? rest.rec : null) : last, fresh: fresh === rec ? null : fresh }); return true;
 }
 
 // ---- recovery ----
@@ -206,7 +239,7 @@ async function recover() {
   const s = await session();
   if (s) { await resourcesFor(s.rec).restore(); if (s.stopping) stop(); refresh(); return; }
   if (starting) return;
-  for (const r of await db.list('recordings')) if (!r.stopped && !starting) { const now = await session(); if (now && now.rec === r.rec) continue; await db.update('recordings', [r.rec], x => x && { ...x, stopped: Date.now(), interrupted: true }); await chrome.storage.local.set({ last: r.rec }); }
+  for (const r of await db.list('recordings')) if (!r.stopped && !starting) { const now = await session(); if (now && now.rec === r.rec) continue; const visits = (await db.all('visits', r.rec)).sort((a, b) => a.at - b.at); await db.update('recordings', [r.rec], x => x && { ...x, stopped: Date.now(), ms: Math.max(x.ms || 0, ((visits.at(-1) || {}).at || x.started) - x.started), interrupted: true }); await chrome.storage.local.set({ last: r.rec }); }
 }
 recover().catch(e => console.error('pxc', e));
 
@@ -219,10 +252,15 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
       if (m.t === 'start') { await setPending(null); return start(m.tabId, m); }
       if (m.t === 'include') { await setPending(null); return include(m.tabId, m.origins); }
       if (m.t === 'await-permission') return setPending(m);
-      const run = { stop, pause, resume, capture, mark, status, discard: () => discard(m.rec) }[m.t];
+      const run = { stop, pause, resume, capture, mark, status, recordings, seen: () => chrome.storage.local.set({ fresh: null }), settled: () => setPending(null), discard: () => discard(m.rec) }[m.t];
       return run ? run() : null;
     }
     let s = await session();
+    // the floating toolbar
+    if (m.t === 'bar') return s && s.tabs.includes(sender.tab.id) && inScope(s.scope, sender.tab.url || sender.url) ? barOf(s) : null;
+    if (m.t === 'do' && s && s.tabs.includes(sender.tab.id)) { const f = { pause, resume, stop }[m.what]; return f ? f() : null; }
+    if (m.t === 'do' && /^(save|review)$/.test(m.what)) { const { fresh } = await chrome.storage.local.get('fresh'); if (fresh) await chrome.tabs.create({ url: chrome.runtime.getURL('ui/recordings.html?rec=' + fresh + (m.what === 'save' ? '&save=1' : '')) }); return true; }
+    if (m.t === 'do') return null;
     if (s && !s.tabs.includes(sender.tab.id) && s.tabs.includes(sender.tab.openerTabId)) s = await join(sender.tab);
     if (!s || !s.tabs.includes(sender.tab.id) || s.paused || ![sender.url, sender.tab.url].some(u => inScope(s.scope, u))) return { recording: false };
     if (m.t === 'hello') { refresh(); return { recording: true, initial: sender.frameId === 0 }; }
@@ -234,14 +272,14 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
         else if (m.t === 'mark') { await db.put('marks', [s.rec, m.mark.id], { ...m.mark, visit: m.visit }); captured(); }
         else if (m.t === 'unmark') await db.remove('marks', [s.rec, m.id]);
         else if (m.t === 'error') await failed(s.rec, m.where, m.message);
-      } catch (e) { await failed(s.rec, m.t, String(e && e.message || e)).catch(() => {}); throw e; }
+      } catch (e) { if (db.isFull(e)) { await halt(s.rec); return { recording: false }; } await failed(s.rec, m.t, String(e && e.message || e)).catch(() => {}); throw e; }
       return true;
     });
   })().then(reply, e => reply({ error: String(e && e.message || e) }));
   return true;
 });
 
-// the popup closes when Chrome asks for site access: what it asked for continues once access is given
+// the popup closes when the browser asks for site access: what it asked for continues once access is given
 const setPending = p => chrome.storage.session.set({ pending: p });
 chrome.permissions.onAdded.addListener(async () => { const { pending: p } = await chrome.storage.session.get('pending'); if (p && Date.now() - p.at < 60000) { await setPending(null); await (p.then === 'include' ? include(p.tabId, p.origins) : start(p.tabId, p)); } });
 chrome.tabs.onActivated.addListener(({ tabId }) => { front(tabId); });

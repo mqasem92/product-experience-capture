@@ -2,7 +2,7 @@
  * Resource collection (service worker): the files a captured screen refers to, each stored once by SHA-256.
  * Requests are read-only GETs of files the page itself uses; results stay in this browser.
  *
- *   new Resources(rec)
+ *   new Resources(rec, changed, full)   changed(): the number of open files changed; full(): the computer is out of space
  *     .file({ key, url })                 an image, font, sprite…
  *     .sheet({ key, url?, text?, base })  a stylesheet: its url()s become asset:~key~ and are collected, @import is inlined
  *     .bytes({ key, dataUrl })            bytes the page already handed over
@@ -67,14 +67,14 @@ export async function processCss(css, base, ref, load, depth = 0) {
 }
 
 export class Resources {
-  constructor(rec, changed = () => {}) { this.rec = rec; this.open = 0; this.changed = changed; this.seen = new Map(); this.running = 0; this.queue = []; this.waiters = []; }
+  constructor(rec, changed = () => {}, full = () => {}) { this.rec = rec; this.full = full; this.open = 0; this.changed = changed; this.seen = new Map(); this.running = 0; this.queue = []; this.waiters = []; }
 
   once(key, job, kind) {
     if (!this.seen.has(key)) this.seen.set(key, (async () => {
       const old = await db.get('resources', [this.rec, key]);
       if (old && !old.error && !old.pending) return old;
       this.open++; this.changed();
-      try { return await job(); } catch (e) { const r = { key, kind, error: String(e && e.message || e), ...(e && e.info) }; await db.put('resources', [this.rec, key], r); return r; } finally { this.open--; this.changed(); }
+      try { return await job(); } catch (e) { const r = { key, kind, error: String(e && e.message || e), ...(e && e.info) }; await db.put('resources', [this.rec, key], r).catch(() => {}); if (db.isFull(e)) this.full(); return r; } finally { this.open--; this.changed(); }
     })());
     return this.seen.get(key);
   }

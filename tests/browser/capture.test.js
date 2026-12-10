@@ -90,6 +90,7 @@ test('clicks: empty area set aside, plain element with an effect kept, double ev
 });
 
 test('fidelity and files: shadow DOM, styles, images, canvas', async () => {
+  await X.sw.evaluate(() => chrome.storage.local.set({ settings: { toolbar: false } }));      // the page is photographed for comparison
   other['/x.css'] = { type: 'text/css', body: '.x{color:#b00;border:3px solid #06c;padding:8px;background:url(bg.svg) no-repeat right}' }; other['/bg.svg'] = svg('#8a2be2'); other['/pic.svg'] = svg('#e67e22');
   routes['/imp.css'] = { type: 'text/css', body: '.imp{background:#cfe8cf;padding:6px}' }; routes['/main.css'] = { type: 'text/css', body: '@import "imp.css";.m{letter-spacing:2px}' };
   routes['/private.png'] = q => /sid=1/.test(q.headers.cookie || '') ? svg('#c0392b') : { status: 403 };
@@ -150,7 +151,8 @@ test('the popup and the feasibility report open without errors; the report holds
   const id = await X.sw.evaluate(() => chrome.runtime.id), p = await X.ctx.newPage(), errors = [];
   p.on('pageerror', e => errors.push(e.message)); p.on('console', m => m.type() === 'error' && errors.push(m.text()));
   await p.goto('chrome-extension://' + id + '/ui/popup.html'); await p.waitForTimeout(500);
-  assert.equal(await p.locator('#site').textContent(), 'This page cannot be recorded');
+  assert.equal(await p.locator('#state').textContent(), 'Recording ready'); await p.click('#new'); await p.waitForTimeout(300);
+  assert.equal(await p.locator('#state').textContent(), 'This page can’t be recorded');
   await p.goto('chrome-extension://' + id + '/ui/report.html'); await p.waitForFunction(() => document.getElementById('out').textContent.length > 20);
   const r = JSON.parse(await p.locator('#out').textContent());
   assert.ok(r.visits.action > 0); assert.deepEqual(r.errors, []); assert.deepEqual(errors, []); assert.doesNotMatch(JSON.stringify(r), /Row \d|Fixture/);
