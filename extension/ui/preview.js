@@ -11,10 +11,11 @@ const SVG = 'http://www.w3.org/2000/svg', MATH = 'http://www.w3.org/1998/Math/Ma
 const text = gz => new Response(gz.stream().pipeThrough(new DecompressionStream('gzip'))).text();
 
 export class Preview {
-  constructor(rec, box) { this.rec = rec; this.box = box; this.urls = new Map(); this.sheets = new Map(); this.turn = 0; }
-  close() { this.turn++; for (const u of this.urls.values()) if (u) URL.revokeObjectURL(u); this.urls.clear(); this.sheets.clear(); this.box.replaceChildren(); }
-  async file(key) {
-    if (this.urls.has(key)) return; this.urls.set(key, '');
+  constructor(rec, box) { this.rec = rec; this.box = box; this.urls = new Map(); this.files = new Map(); this.sheets = new Map(); this.turn = 0; }
+  close() { this.turn++; for (const u of this.urls.values()) if (u) URL.revokeObjectURL(u); this.urls.clear(); this.files.clear(); this.sheets.clear(); this.box.replaceChildren(); }
+  // asked for once, and waited for by every screen that uses it
+  file(key) { if (!this.files.has(key)) this.files.set(key, this.load(key)); return this.files.get(key); }
+  async load(key) {
     const r = await db.get('resources', [this.rec, key]), b = r && r.sha && await db.get('blobs', [this.rec, r.sha]); if (!b) return;
     if (r.kind === 'sheet') { const css = await b.text(); this.sheets.set(key, css); await Promise.all([...keysIn(css)].map(k => this.file(k))); }
     else this.urls.set(key, URL.createObjectURL(r.mime && b.type !== r.mime ? b.slice(0, b.size, r.mime) : b));

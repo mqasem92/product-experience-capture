@@ -308,7 +308,7 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
     if (m.t === 'do' && s && s.tabs.includes(sender.tab.id)) { const f = { pause, resume, stop }[m.what]; return f ? f() : null; }
     if (m.t === 'do' && /^(save|review)$/.test(m.what)) { const { fresh } = await chrome.storage.local.get('fresh'); if (fresh) await chrome.tabs.create({ url: chrome.runtime.getURL('ui/recordings.html?rec=' + fresh + (m.what === 'save' ? '&save=1' : '')) }); return true; }
     if (m.t === 'do') return null;
-    if (s && m.t === 'hello' && await auto()) { if (await admit(sender.tab.id)) { s = await session(); front(sender.tab.id); } }
+    if (s && m.t === 'hello' && await auto()) { if (await admit(sender.tab.id)) front(sender.tab.id); s = await session(); }      // it may have joined meanwhile by another way
     else if (s && !s.tabs.includes(sender.tab.id) && s.tabs.includes(sender.tab.openerTabId) && !await auto()) s = await join(sender.tab);
     if (!s || !s.tabs.includes(sender.tab.id) || s.paused || ![sender.url, sender.tab.url].some(u => inScope(s.scope, u))) return { recording: false };
     if (m.t === 'hello') { refresh(); return { recording: true, rec: s.rec, initial: sender.frameId === 0 }; }

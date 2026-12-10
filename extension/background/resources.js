@@ -94,10 +94,17 @@ export class Resources {
   async fetch(url) {
     return this.slot(async () => {
       let res, buf;
-      const get = credentials => fetch(url, { credentials, cache: 'force-cache', signal: AbortSignal.timeout(TIMEOUT) });
-      // public servers that allow any site ("*") refuse requests with cookies unless this extension has access to them
-      try { res = await get('include').catch(e => { if (e.name === 'TimeoutError') throw e; return get('omit'); }); if (res.ok) buf = await res.arrayBuffer(); }
-      catch (e) { throw new Error(e.name === 'TimeoutError' ? 'timeout' : 'blocked or unreachable'); }
+      const get = (credentials, cache = 'force-cache') => fetch(url, { credentials, cache, signal: AbortSignal.timeout(TIMEOUT) });
+      // Where this extension has access it asks as the page does, with the user's sign-in. Elsewhere the server decides who may
+      // read the file: a public one allows any site ("*"), and the browser then refuses, and logs, a request with cookies. So
+      // those are asked without first, and again with the sign-in only if that did not give the file.
+      const host = new URL(url), access = await chrome.permissions.contains({ origins: [host.protocol + '//' + host.hostname + '/*'] }).catch(() => false);
+      const [first, second] = access ? ['include', 'omit'] : ['omit', 'include'], signIn = r => !access && (r.status === 401 || r.status === 403);
+      try {
+        res = await get(first).catch(e => { if (e.name === 'TimeoutError') throw e; return get(second); });
+        if (signIn(res)) res = await get(second, 'reload').catch(() => res);      // the refusal may be in the browser's cache
+        if (res.ok) buf = await res.arrayBuffer();
+      } catch (e) { throw new Error(e.name === 'TimeoutError' ? 'timeout' : 'blocked or unreachable'); }
       if (!res.ok) throw new Error('HTTP ' + res.status);
       if (buf.byteLength > MAX) throw new Error('larger than 32 MB');
       const mime = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();

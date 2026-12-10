@@ -1,5 +1,13 @@
 CHANGES
 
+0.3.4
+- A tab that joined the recording while its page was still loading could stop being recorded.
+- The preview could draw a screen without its styles when you moved on before the screen before
+  it had finished loading.
+- "Include this site" also asks for the product's related sites, as Start recording does (Settings,
+  "Include related sites"). Without them, styles and icons kept on another server were missing.
+- No more errors in the extension's error log for public files, such as web fonts.
+
 0.3.3
 - Tabs you switch to or open now join the recording by themselves, on every site you allowed.
   Tabs you do not visit stay out. On a site you have not allowed, the extension's window opens

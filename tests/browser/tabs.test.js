@@ -69,3 +69,14 @@ test('the setting: automatic by default, remembered', async () => {
     assert.equal(await on(), 'Automatically include tabs'); await p.screenshot({ path: path.join(shots, 'settings-tabs.png') }); await p.getByRole('button', { name: 'Ask before including tabs' }).click(); await wait(300); assert.equal(await on(), 'Ask before including tabs'); await p.reload(); await p.waitForSelector('#set-tabs'); assert.equal(await on(), 'Ask before including tabs');
   } finally { await X.close(); }
 });
+
+test('a tab that joins while its page is being answered keeps recording', async () => {
+  const X = await launch({ sites: SITES });
+  try {
+    const one = await page(X, A.url + '/one'), rec = await X.start(one, { origins: SITES }); await wait(1200);
+    // the answer to the page's first message takes a moment; the tab joins meanwhile because the user came to it
+    await X.sw.evaluate(() => { const real = chrome.storage.local.get.bind(chrome.storage.local); globalThis.late = 0; chrome.storage.local.get = async q => { const by = new Error().stack; if (q === 'settings' && /admit/.test(by)) await new Promise(r => setTimeout(r, 400)); else if (q === 'settings' && !/notice|place|begin|status/.test(by)) { late++; await new Promise(r => setTimeout(r, 900)); } return real(q); }; });
+    const p = await X.ctx.newPage(); await p.goto(A.url + '/fresh'); await wait(2400); assert.ok(await X.sw.evaluate(() => late) > 0); assert.equal((await session(X)).tabs.length, 2);
+    await p.click('#k'); await wait(300); await X.stop(); assert.ok((await X.visits(rec)).some(v => v.kind === 'action' && v.url.endsWith('/fresh')));
+  } finally { await X.close(); }
+});
