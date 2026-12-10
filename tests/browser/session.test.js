@@ -47,6 +47,19 @@ test('a tab that was only looked at and then closed is kept; closing the last ta
   const p = await pack(rec); assert.deepEqual(shape(p), [['t1', 'action', 'Peek'], ['t2', 'final', null]]);
 });
 
+test('files of a site without access are offered before saving, and join the package once allowed', async () => {
+  let open = false; const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect width="20" height="20" fill="red"/></svg>', icons = {};
+  const C = await serve(icons); icons['/i.svg'] = () => ({ body: svg, type: 'image/svg+xml', status: open ? 200 : 403 });
+  // the page is shown the file; the extension is refused it at first
+  icons['/i.svg'] = req => ({ body: svg, type: 'image/svg+xml', status: open || /image/.test(req.headers['sec-fetch-dest'] || '') ? 200 : 403, headers: { 'cache-control': 'no-store' } });
+  const page = await openA('/icons', '<img src="' + C.url + '/i.svg?v=1"><button id="k">Go</button>'), rec = await X.start(page, {}); await wait(1200); await page.click('#k'); await wait(300); await X.stop();
+  const p = await X.ctx.newPage(); await p.addInitScript(() => { chrome.permissions.request = async o => { window.asked = o.origins; return true; }; });
+  await p.goto('chrome-extension://' + id + '/ui/export.html?rec=' + rec); await p.waitForSelector('#lost:not([hidden])'); assert.match(await p.textContent('#what'), /1 file the page showed/);
+  open = true; await p.click('#fetch'); await p.waitForFunction(() => /All of them/.test(document.getElementById('what').textContent)); assert.equal((await p.evaluate(() => window.asked)).length, 1);
+  const q = await pack(rec); assert.equal(q.manifest.missing.length, 0); assert.ok(Object.values(q.manifest.resources).some(r => r.media_type === 'image/svg+xml')); assert.ok(!JSON.stringify(q.manifest).includes('v=1'));
+  await p.close(); await page.close(); await C.close();
+});
+
 test('a recorded tab that goes to a site outside the recording is not captured there, and says so', async () => {
   b['/out'] = html('Out', '<button id="x">Private</button>');
   const page = await openA('/scope', '<a id="go" href="' + B.url.replace('127.0.0.1', 'localhost') + '/out">Leave</a>');

@@ -69,12 +69,12 @@ export async function processCss(css, base, ref, load, depth = 0) {
 export class Resources {
   constructor(rec, changed = () => {}) { this.rec = rec; this.open = 0; this.changed = changed; this.seen = new Map(); this.running = 0; this.queue = []; this.waiters = []; }
 
-  once(key, job) {
+  once(key, job, kind) {
     if (!this.seen.has(key)) this.seen.set(key, (async () => {
       const old = await db.get('resources', [this.rec, key]);
       if (old && !old.error && !old.pending) return old;
       this.open++; this.changed();
-      try { return await job(); } catch (e) { const r = { key, error: String(e && e.message || e), ...(e && e.info) }; await db.put('resources', [this.rec, key], r); return r; } finally { this.open--; this.changed(); }
+      try { return await job(); } catch (e) { const r = { key, kind, error: String(e && e.message || e), ...(e && e.info) }; await db.put('resources', [this.rec, key], r); return r; } finally { this.open--; this.changed(); }
     })());
     return this.seen.get(key);
   }
@@ -96,7 +96,7 @@ export class Resources {
       const get = credentials => fetch(url, { credentials, cache: 'force-cache', signal: AbortSignal.timeout(TIMEOUT) });
       // public servers that allow any site ("*") refuse requests with cookies unless this extension has access to them
       try { res = await get('include').catch(e => { if (e.name === 'TimeoutError') throw e; return get('omit'); }); if (res.ok) buf = await res.arrayBuffer(); }
-      catch (e) { throw Object.assign(new Error(e.name === 'TimeoutError' ? 'timeout' : 'blocked or unreachable'), { info: { url: shown(url) } }); }
+      catch (e) { throw Object.assign(new Error(e.name === 'TimeoutError' ? 'timeout' : 'blocked or unreachable'), { info: { url: shown(url), retry: url } }); }  // retry: kept in this browser, never in the package
       if (!res.ok) throw Object.assign(new Error('HTTP ' + res.status), { info: { url: shown(url) } });
       if (buf.byteLength > MAX) throw Object.assign(new Error('larger than 32 MB'), { info: { url: shown(url) } });
       const mime = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
@@ -112,7 +112,7 @@ export class Resources {
     await db.put('resources', [this.rec, key], r);
     return r;
   }
-  file({ key, url }) { return this.once(key, async () => { const { buf, mime } = await this.fetch(url); return this.store(key, url, buf, mime, 'file'); }); }
+  file({ key, url }) { return this.once(key, async () => { const { buf, mime } = await this.fetch(url); return this.store(key, url, buf, mime, 'file'); }, 'file'); }
   bytes({ key, dataUrl }) { return this.once(key, async () => { const res = await fetch(dataUrl), buf = await res.arrayBuffer(); return this.store(key, '', buf, (res.headers.get('content-type') || 'image/png').split(';')[0], 'file'); }); }
   sheet({ key, url, text, base }) {
     return this.once(key, async () => {
@@ -125,7 +125,7 @@ export class Resources {
       }, load);
       await Promise.all(kids);                                      // the sheet counts as saved once its files are
       return this.store(key, url, new TextEncoder().encode(css), 'text/css', 'sheet');
-    });
+    }, 'sheet');
   }
   async idle() { let n; do { n = this.seen.size; await Promise.all(this.seen.values()); } while (n !== this.seen.size); }
 }
