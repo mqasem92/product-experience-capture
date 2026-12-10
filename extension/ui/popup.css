@@ -9,3 +9,10 @@ button.primary{width:100%;margin-top:10px;padding:10px;border:0;border-radius:8p
 .rec button.primary{background:#c62828}button:disabled{opacity:.6}button.link{border:0;background:none;color:var(--go);padding:8px 0 0;font:inherit;cursor:pointer}
 .note,#message{color:var(--soft);font-size:12px;margin:10px 0 0}#message:empty{display:none}
 dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0}dt{color:var(--soft)}dd{margin:0;font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}header h1{flex:1}#time{font-variant-numeric:tabular-nums;color:var(--soft)}
+.rec #dot{background:#d32f2f}.paused #dot{background:#757575}.saving #dot{background:#1565c0}
+.facts{display:flex;justify-content:space-between;gap:0}.facts div{display:flex;flex-direction:column}.facts dd{order:-1;font-size:20px;font-weight:600}.facts dt{font-size:12px}
+#activity{margin:12px 0 0;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,var(--ink) 6%,transparent);font-size:13px}#activity.work{color:var(--go)}
+#warnings{margin:10px 0 0;padding:8px 10px 8px 26px;border-radius:8px;background:#ef6c0022;font-size:12px}#outside{margin:10px 0 0;padding:8px 10px;border-radius:8px;background:#ef6c0022;font-size:13px}#outside p{margin:0 0 6px}
+.row{display:flex;gap:8px;margin-top:10px}.row button:not(.link),#include,#continue{flex:1;padding:9px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--ink);font:inherit;font-weight:600;cursor:pointer}#continue{width:100%}
+.row button.stop{border:0;background:#c62828;color:#fff}.rec button.primary{background:var(--go)}.row.links{justify-content:space-between}#done:not(:first-child){border-top:1px solid var(--line);margin-top:16px;padding-top:12px}

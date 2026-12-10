@@ -14,13 +14,18 @@
   let top; try { top = window.top.PXC && window.top.PXC.serializer ? window.top : null; } catch { top = null; }   // same-origin frames share the top page's snapshot
   const serializer = () => (top && top !== window && top.PXC.serializer) || S;
   // Encoding and sending a snapshot waits until the page has had the event; order is kept, and a page that leaves sends at once.
-  const post = m => { try { return chrome.runtime.sendMessage(m).catch(() => null); } catch { stop(); return Promise.resolve(null); } };
+  // The worker may have been stopped: sending wakes it up, and a message it did not answer is sent once more (saving twice is harmless).
+  async function post(m, again = true) {
+    let r; try { r = await chrome.runtime.sendMessage(m); } catch { if (!chrome.runtime?.id) { stop(); return null; } if (!again) return null; await new Promise(f => setTimeout(f, 250)); return post(m, false); }
+    if (r && r.recording === false) stop();
+    return r;
+  }
   const outbox = [];
   function send(m) { return new Promise(r => { outbox.push([m, r]); if (outbox.length === 1) setTimeout(flushOutbox, 0); }); }
   function flushOutbox() { for (const [m, r] of outbox.splice(0)) { if (m.t === 'snap') { const t = performance.now(), { shot, ...rest } = m; shot.text = rest.tree = JSON.stringify(shot.tree); shot.tree = null; rest.ms.encode = performance.now() - t; r(post(rest)); } else r(post(m)); } }
 
   const run = crypto.randomUUID().slice(0, 8);
-  let count = 0, seq = 0, active = false, pending = null, keyed = null, lastConfirmed = null, roots = [document], sentSheets = new Set(), sentRefs = new Set();
+  let count = 0, seq = 0, active = false, held = false, pending = null, keyed = null, lastConfirmed = null, roots = [document], sentSheets = new Set(), sentRefs = new Set();
 
   // which files the page itself loaded (address key → HTTP status; 0 = not told): tells a capture gap from a file nobody used
   let loaded = [];
@@ -84,8 +89,9 @@
 
   // ---- snapshots ----
   function take(why) {
+    settleNews();
     const shot = serializer().snapshot();
-    roots = shot.roots;
+    roots = shot.roots; watch();
     seq++; const id = run + '-' + ++count, t1 = performance.now();
     const sheets = shot.sheets.filter(s => !sentSheets.has(s.key)), refs = shot.refs.filter(r => !sentRefs.has(r.key));
     for (const s of sheets) sentSheets.add(s.key); for (const r of refs) sentRefs.add(r.key);
@@ -94,7 +100,33 @@
       shot, sheets, refs, inline: shot.inline, limits: shot.limits, loaded: loaded.splice(0), changes: flush(), nodes: shot.nodes, stats: shot.stats, ms: { serialize: shot.ms, total: shot.ms + performance.now() - t1 } });
     return { id, at: performance.now(), shot };
   }
-  function confirm(snap, kind, action) { if (!snap || snap.done) return; snap.done = true; lastConfirmed = { el: action && action.el, at: performance.now() }; if (action) delete action.el; send({ t: 'confirm', id: snap.id, kind, action }); }
+  function confirm(snap, kind, action) { if (!snap || snap.done) return; snap.done = true; if (kind === 'action') { lastConfirmed = { el: action && action.el, at: performance.now() }; newsLeft = 3; } if (action) delete action.el; send({ t: 'confirm', id: snap.id, kind, action }); }
+  // ---- messages that disappear: an alert, status or toast that shows up after an action is captured, and belongs to the
+  // journey if it is gone before the next screen is (if it is still there, that screen shows it) ----
+  const LIVE = '[role=alert],[role=status],[aria-live=assertive],[aria-live=polite],[class*="toast" i],[class*="snackbar" i]', WAITING = /^(loading|please wait|saving|processing|searching|updating)\b/i;
+  let news = null, newsDue = 0, newsLeft = 0, watched = [];
+  const showing = el => el.isConnected && el.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) !== false && el.getBoundingClientRect().height > 4;
+  const said = el => clean(el.innerText, 200);
+  const observer = new MutationObserver(list => {
+    if (!active || held || newsDue || !newsLeft || !lastConfirmed || performance.now() - lastConfirmed.at > 15000) return;
+    for (const m of list) {
+      const at = m.target.nodeType === 1 ? m.target : m.target.parentElement;
+      let el = at && at.closest(LIVE);
+      if (!el) for (const n of m.addedNodes) if (n.nodeType === 1 && (el = n.matches(LIVE) ? n : n.querySelector(LIVE))) break;
+      if (!el || S.excluded.has(el)) continue;
+      newsDue = setTimeout(() => {
+        newsDue = 0; const text = el.isConnected ? said(el) : '';
+        if (!active || held || !showing(el) || text.length < 3 || WAITING.test(text) || (news && news.el === el && news.text === text)) return;
+        newsLeft--; const snap = take('outcome'); news = { el, text, snap };
+      }, 350);
+      return;
+    }
+  });
+  function watch() { if (roots.length === watched.length && roots.every((r, i) => r === watched[i])) return; watched = [...roots]; observer.disconnect(); for (const r of roots) try { observer.observe(r, { subtree: true, childList: true, characterData: true }); } catch { /* a root that is gone */ } }
+  function settleNews() {
+    if (!news) return; const n = news; news = null;
+    if (showing(n.el) && said(n.el) === n.text) { n.snap.done = true; send({ t: 'aside', id: n.snap.id, reason: 'the message is still shown' }); } else confirm(n.snap, 'outcome');
+  }
   // an unclear action: meaningful if the screen visibly changed within a second
   function judge(snap, action, reason) {
     const url = location.href;
@@ -192,21 +224,21 @@
     if (active) return;
     reset();
     active = true;
-    for (const [k, f] of Object.entries(on)) { f.guard ??= e => { if (active) try { f(e); } catch (err) { send({ t: 'error', where: k, message: String(err && err.message || err) }); } }; window.addEventListener(k, f.guard, { capture: true, passive: true }); }
+    for (const [k, f] of Object.entries(on)) { f.guard ??= e => { if (active && !held) try { f(e); } catch (err) { send({ t: 'error', where: k, message: String(err && err.message || err) }); } }; window.addEventListener(k, f.guard, { capture: true, passive: true }); }
     if (opt.initial) initial();
   }
-  function reset() { seq = 0; pending = keyed = lastConfirmed = null; sentSheets.clear(); sentRefs.clear(); dirty.clear(); fields.clear(); }   // a new recording gets every file again
+  function reset() { seq = 0; held = false; pending = keyed = lastConfirmed = news = null; sentSheets.clear(); sentRefs.clear(); dirty.clear(); fields.clear(); }   // a new recording gets every file again
   function initial() {
     if (window === window.top) settle().then(s => { if (!active || seq > 0) return; const snap = take('initial'); snap.done = true; send({ t: 'confirm', id: snap.id, kind: 'initial', settle: s }); });
   }
-  function stop() { active = false; for (const [k, f] of Object.entries(on)) if (f.guard) window.removeEventListener(k, f.guard, { capture: true }); }
+  function stop() { active = false; observer.disconnect(); watched = []; if (PXC.marker) PXC.marker.close(); for (const [k, f] of Object.entries(on)) if (f.guard) window.removeEventListener(k, f.guard, { capture: true }); }
 
-  PXC.recorder = { start, stop };
+  PXC.recorder = { start, stop, take, confirm, send, describe, hold: on => { held = on; pending = keyed = null; } };   // for content/marker.js
   chrome.runtime.onMessage.addListener((m, _s, reply) => {
     if (m.to !== 'page') return;
     if (m.t === 'start') { start(m); reply(true); }
     else if (m.t === 'stop') { stop(); reply(true); }
-    else if (m.t === 'state' && window === window.top) { settle().then(s => { const snap = take(m.kind); snap.done = true; send({ t: 'confirm', id: snap.id, kind: m.kind, settle: s }).then(() => reply(s)); }); return true; }
+    else if (m.t === 'state' && window === window.top) { if (!active) { reply(null); return; } (m.now ? Promise.resolve(undefined) : settle()).then(s => { const snap = take(m.kind); snap.done = true; send({ t: 'confirm', id: snap.id, kind: m.kind, settle: s }).then(() => reply({ done: true })); }); return true; }
   });
   // listen at once, so no early action is missed; stop if this tab is not being recorded
   start();

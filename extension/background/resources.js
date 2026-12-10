@@ -6,7 +6,9 @@
  *     .file({ key, url })                 an image, font, sprite…
  *     .sheet({ key, url?, text?, base })  a stylesheet: its url()s become asset:~key~ and are collected, @import is inlined
  *     .bytes({ key, dataUrl })            bytes the page already handed over
- *     .idle()                             resolves when nothing is pending
+ *     .add(kind, request)                 any of these, remembered until it is done (the worker may be stopped meanwhile)
+ *     .restore()                          takes up what an earlier worker did not finish
+ *     .idle()                             resolves when nothing is pending;  .open counts what is
  */
 import * as db from '../store/db.js';
 
@@ -65,16 +67,24 @@ export async function processCss(css, base, ref, load, depth = 0) {
 }
 
 export class Resources {
-  constructor(rec) { this.rec = rec; this.seen = new Map(); this.running = 0; this.queue = []; this.waiters = []; }
+  constructor(rec, changed = () => {}) { this.rec = rec; this.open = 0; this.changed = changed; this.seen = new Map(); this.running = 0; this.queue = []; this.waiters = []; }
 
   once(key, job) {
     if (!this.seen.has(key)) this.seen.set(key, (async () => {
       const old = await db.get('resources', [this.rec, key]);
-      if (old && !old.error) return old;
-      try { return await job(); } catch (e) { const r = { key, error: String(e && e.message || e), ...(e && e.info) }; await db.put('resources', [this.rec, key], r); return r; }
+      if (old && !old.error && !old.pending) return old;
+      this.open++; this.changed();
+      try { return await job(); } catch (e) { const r = { key, error: String(e && e.message || e), ...(e && e.info) }; await db.put('resources', [this.rec, key], r); return r; } finally { this.open--; this.changed(); }
     })());
     return this.seen.get(key);
   }
+  async add(kind, x) {
+    if (this.seen.has(x.key)) return;
+    const todo = (async () => { const old = await db.get('resources', [this.rec, x.key]); if (!old) await db.put('resources', [this.rec, x.key], { key: x.key, pending: true, kind, request: x }); })();
+    this.seen.set('?' + x.key, todo); await todo;                   // counted as open by idle()
+    return this[kind](x);
+  }
+  async restore() { for (const r of await db.all('resources', this.rec)) if (r.pending && !this.seen.has(r.key)) this[r.kind](r.request); }
   async slot(fn) {
     if (this.running >= LIMIT) await new Promise(r => this.queue.push(r));
     this.running++;
@@ -113,9 +123,8 @@ export class Resources {
         kids.push(this.file({ key: k, url: bare }));
         return 'asset:~' + k + '~' + (i < 0 ? '' : u.slice(i));
       }, load);
-      const r = await this.store(key, url, new TextEncoder().encode(css), 'text/css', 'sheet');
-      await Promise.all(kids);
-      return r;
+      await Promise.all(kids);                                      // the sheet counts as saved once its files are
+      return this.store(key, url, new TextEncoder().encode(css), 'text/css', 'sheet');
     });
   }
   async idle() { let n; do { n = this.seen.size; await Promise.all(this.seen.values()); } while (n !== this.seen.size); }

@@ -1,11 +1,46 @@
 {
   "manifest_version": 3,
   "name": "Product Experience Capture",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Records product journeys you are authorized to capture, locally, as compact editable packages.",
   "minimum_chrome_version": "120",
-  "permissions": ["storage", "unlimitedStorage", "scripting", "webNavigation", "activeTab"],
-  "optional_host_permissions": ["http://*/*", "https://*/*"],
-  "background": { "service_worker": "background/worker.js", "type": "module" },
-  "action": { "default_popup": "ui/popup.html", "default_title": "Product Experience Capture" }
+  "permissions": [
+    "storage",
+    "unlimitedStorage",
+    "scripting",
+    "webNavigation",
+    "activeTab"
+  ],
+  "optional_host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "background": {
+    "service_worker": "background/worker.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "ui/popup.html",
+    "default_title": "Product Experience Capture"
+  },
+  "commands": {
+    "pause": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+3"
+      },
+      "description": "Pause or resume the recording"
+    },
+    "capture": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+2"
+      },
+      "description": "Capture this screen"
+    },
+    "mark": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+1"
+      },
+      "description": "Mark what matters on this screen"
+    }
+  }
 }

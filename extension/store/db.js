@@ -7,14 +7,15 @@
  *   states      [rec, sha]    gzip of a DOM tree
  *   resources   [rec, key]    one referenced file or stylesheet: { url (redacted), status, sha, mime, bytes, error }
  *   blobs       [rec, sha]    file bytes
+ *   marks       [rec, id]     what the author pointed at: { visit, scope, target, note }
  */
-const STORES = ['recordings', 'visits', 'states', 'resources', 'blobs'];
+const STORES = ['recordings', 'visits', 'states', 'resources', 'blobs', 'marks'];
 let opening;
 
 function open() {
   return (opening ??= new Promise((resolve, reject) => {
-    const r = indexedDB.open('pxc', 1);
-    r.onupgradeneeded = () => { for (const s of STORES) r.result.createObjectStore(s); };
+    const r = indexedDB.open('pxc', 2);
+    r.onupgradeneeded = () => { for (const s of STORES) if (!r.result.objectStoreNames.contains(s)) r.result.createObjectStore(s); };
     r.onsuccess = () => { r.result.onversionchange = () => { r.result.close(); opening = null; }; resolve(r.result); };
     r.onerror = () => { opening = null; reject(r.error); };
   }));
@@ -33,6 +34,8 @@ export const put = (store, key, value) => tx(store, 'readwrite', s => s.put(valu
 export const get = (store, key) => tx(store, 'readonly', s => s.get(key));
 export const has = async (store, key) => (await tx(store, 'readonly', s => s.count(key))) > 0;
 export const all = (store, rec) => tx(store, 'readonly', s => s.getAll(range(rec)));
+export const list = store => tx(store, 'readonly', s => s.getAll());
+export const remove = (store, key) => tx(store, 'readwrite', s => s.delete(key));
 export const update = (store, key, fn) => open().then(db => new Promise((resolve, reject) => {
   const t = db.transaction(store, 'readwrite'), s = t.objectStore(store), r = s.get(key);
   let out; r.onsuccess = () => { out = fn(r.result); if (out !== undefined) s.put(out, key); };

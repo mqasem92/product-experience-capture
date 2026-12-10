@@ -1,109 +1,258 @@
 /**
  * Service worker: the recording session. Chrome can stop it at any time, so every event is written to IndexedDB before it
- * is acknowledged, and the session itself lives in chrome.storage.session.
+ * is acknowledged, and the session itself lives in chrome.storage.session:
+ *
+ *   { rec, tabs, current, scope, started, paused?, pausedAt?, pausedMs, gap?, stopping? }
+ *     tabs     the tabs being recorded: the first one, tabs opened from them, and tabs the user adds. Never any other
+ *     current  the recorded tab in front (a change of it is a tab switch)
+ *     scope    the sites of this recording (match patterns); pages elsewhere are not recorded, even in a recorded tab
  */
 import * as db from '../store/db.js';
 import { Resources, sha256 } from './resources.js';
+import { inScope } from '../ui/sites.js';
 
 const SCRIPTS = ['content/serializer.js', 'content/recorder.js'];
 const session = async () => (await chrome.storage.session.get('session')).session || null;
-const setSession = s => chrome.storage.session.set({ session: s });
+// one at a time: several events can change the session at once
+let editing = Promise.resolve();
+const edit = fn => { const p = editing.then(async () => { const s = await session(), n = s && await fn(s); if (n) await chrome.storage.session.set({ session: n }); return n || s; }); editing = p.catch(() => {}); return p; };
+const endSession = () => (editing = editing.then(() => chrome.storage.session.set({ session: null })));
 let resources = null;
-const resourcesFor = rec => (resources && resources.rec === rec ? resources : (resources = new Resources(rec)));
+const resourcesFor = rec => (resources && resources.rec === rec ? resources : (resources = new Resources(rec, () => refresh())));
 
 // one event at a time, in the order received
 let chain = Promise.resolve();
 const queue = fn => { const p = chain.then(fn); chain = p.catch(e => console.error('pxc', e)); return p; };
-
 const gzip = async text => new Blob([await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()]);
-async function badge(s) {
-  const n = s ? (await db.all('visits', s.rec)).filter(v => v.kind === 'action').length : 0;
-  await chrome.action.setBadgeText({ text: s ? (n ? String(n) : 'REC') : '' });
-  if (s) await chrome.action.setBadgeBackgroundColor({ color: '#c62828' });
-}
+const toPage = (tabId, m, opt) => chrome.tabs.sendMessage(tabId, { to: 'page', ...m }, opt).catch(() => null);
+const failed = (rec, where, message) => db.update('recordings', [rec], r => r && { ...r, errors: [...(r.errors || []), { where, message }] });
+const kept = v => !['provisional', 'aside'].includes(v.kind);
+const screensOf = l => { const k = l.filter(kept); return k.some(v => v.kind === 'action') ? k.filter(v => v.kind !== 'initial') : k; };   // what the package will hold
 
-async function saveSnap(s, m, tabId) {
+// ---- feedback: the badge, and the status the popup shows ----
+async function status() {
+  const s = await session(), { last } = await chrome.storage.local.get('last');
+  const rec = s ? s.rec : last, head = rec && await db.get('recordings', [rec]);
+  if (!head) return { session: null };
+  const visits = await db.all('visits', rec), res = await db.all('resources', rec), shas = new Set(), sizes = new Map();
+  let bytes = 0;
+  for (const v of visits) if (kept(v)) sizes.set(v.state, v.probe.gz);
+  for (const n of sizes.values()) bytes += n;
+  for (const r of res) if (r.sha && !shas.has(r.sha)) { shas.add(r.sha); bytes += r.kind === 'sheet' ? r.bytes * 0.2 : r.bytes; }
+  // a file the page itself loaded but that could not be saved; files nobody used are not worth a warning
+  const lost = res.filter(r => r.error && head.loaded && head.loaded[r.key] !== undefined && head.loaded[r.key] < 400).length;
+  const good = screensOf(visits).sort((a, b) => a.at - b.at), w = s ? await place(s) : null;
+  return { session: s, rec, title: head.title, interrupted: !!head.interrupted, stopped: head.stopped, where: w,
+    screens: good.length, actions: good.filter(v => v.kind === 'action').length, marks: (await db.all('marks', rec)).length, bytes: Math.round(bytes),
+    last: good.length ? good.at(-1).at : null, pending: res.filter(r => r.pending).length,
+    warnings: [...(lost ? [lost + ' file' + (lost > 1 ? 's' : '') + ' could not be saved'] : []), ...new Set((head.errors || []).map(e => 'Problem: ' + e.message)), ...new Set(good.flatMap(v => v.limits || []))] };
+}
+// where the user is: 'recorded' | 'site' (a recorded tab on a site outside this recording) | 'tab' (a tab that is not part of it)
+async function place(s) {
+  const [t] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  if (!t || (t.url || '').startsWith(chrome.runtime.getURL(''))) return 'recorded';
+  return !s.tabs.includes(t.id) ? 'tab' : t.url && inScope(s.scope, t.url) ? 'recorded' : 'site';
+}
+let flash = 0;
+async function badge() {
+  const s = await session();
+  if (!s) { await chrome.action.setBadgeText({ text: '' }); await chrome.action.setTitle({ title: 'Product Experience Capture' }); return; }
+  const n = screensOf(await db.all('visits', s.rec)).length, w = await place(s), files = resources ? resources.open : 0;
+  const [text, color, title] = s.stopping ? ['…', '#1565c0', 'Finishing: saving the last files'] : s.paused ? ['II', '#757575', 'Paused · ' + n + ' screens']
+    : w === 'site' ? ['!', '#ef6c00', 'This site is not part of the recording: open this menu to include it'] : w === 'tab' ? [String(n), '#9e9e9e', 'This tab is not being recorded']
+      : [n ? String(n) : 'REC', Date.now() < flash ? '#2e7d32' : files ? '#1565c0' : '#c62828', 'Recording · ' + n + ' screens' + (files ? ' · saving ' + files + ' files' : '')];
+  await chrome.action.setBadgeText({ text }); await chrome.action.setBadgeBackgroundColor({ color }); await chrome.action.setTitle({ title });
+}
+let due = 0;
+function refresh() { if (due) return; due = setTimeout(() => { due = 0; badge().catch(() => {}); }, 80); }
+function captured() { flash = Date.now() + 700; refresh(); setTimeout(refresh, 800); }   // green for a moment: a screen was saved
+
+// ---- events of the recorded pages ----
+async function saveSnap(s, m, tab) {
   const raw = new TextEncoder().encode(m.tree), sha = await sha256(raw);
   const gz = await gzip(m.tree);
   if (!await db.has('states', [s.rec, sha])) await db.put('states', [s.rec, sha], gz);
-  await db.put('visits', [s.rec, m.id], { id: m.id, at: m.at, state: sha, kind: 'provisional', url: m.url, title: m.title, viewport: m.viewport, limits: m.limits, changes: m.changes, why: m.why, probe: { ms: m.ms, nodes: m.nodes, stats: m.stats, raw: raw.byteLength, gz: gz.size, refs: m.refs.length } });
+  await db.put('visits', [s.rec, m.id], { id: m.id, at: m.at, tab, state: sha, kind: 'provisional', url: m.url, title: m.title, viewport: m.viewport, limits: m.limits, changes: m.changes, why: m.why, probe: { ms: m.ms, nodes: m.nodes, stats: m.stats, raw: raw.byteLength, gz: gz.size, refs: m.refs.length } });
   if (m.loaded && m.loaded.length) await db.update('recordings', [s.rec], r => r && { ...r, loaded: { ...r.loaded, ...Object.fromEntries(m.loaded) } });
   const R = resourcesFor(s.rec);
-  for (const x of m.sheets) R.sheet(x); for (const x of m.refs) R.file(x); for (const x of m.inline) R.bytes(x);
+  for (const x of m.sheets) R.add('sheet', x); for (const x of m.refs) R.add('file', x); for (const x of m.inline) R.add('bytes', x);
 }
+const setAside = (s, id, reason) => db.update('visits', [s.rec, id], v => v && { ...v, kind: 'aside', reason });
 
 // Every full page load reports a first screen. The journey starts at the last one before the first action (sign-in and
 // redirect pages come before it); after that a page load is simply the result of an action.
 async function confirmInitial(s, m) {
-  const visits = await db.all('visits', s.rec), begun = visits.some(v => v.id !== m.id && !['initial', 'aside', 'provisional'].includes(v.kind));
-  const aside = id => db.update('visits', [s.rec, id], v => v && { ...v, kind: 'aside', reason: 'page load' });
-  if (begun) return aside(m.id);
-  for (const v of visits) if (v.kind === 'initial') await aside(v.id);
+  const visits = await db.all('visits', s.rec), begun = visits.some(v => v.id !== m.id && kept(v) && v.kind !== 'initial');
+  if (begun) return setAside(s, m.id, 'page load');
+  for (const v of visits) if (v.kind === 'initial') await setAside(s, v.id, 'page load');
   await db.update('visits', [s.rec, m.id], v => v && { ...v, kind: 'initial', settle: m.settle });
 }
-
-let starting = null;   // Chrome's permission event and the popup can both ask for the same start
-export const start = (tabId, opt) => (starting ??= begin(tabId, opt).finally(() => setTimeout(() => { starting = null; }, 500)));
-async function begin(tabId, { reload = false } = {}) {
-  const tab = await chrome.tabs.get(tabId), url = new URL(tab.url);
-  const granted = (await chrome.permissions.getAll()).origins || [];
-  const rec = new Date().toISOString().replace(/[-:.TZ]/g, '').slice(0, 14) + '-' + crypto.randomUUID().slice(0, 4);
-  await chrome.scripting.unregisterContentScripts({ ids: ['pxc'] }).catch(() => {});
-  const matches = granted.filter(o => /^(https?|\*):\/\//.test(o) || o === '<all_urls>');
-  if (matches.length) await chrome.scripting.registerContentScripts([{ id: 'pxc', js: SCRIPTS, matches, allFrames: true, matchOriginAsFallback: matches.includes('<all_urls>') || undefined, runAt: 'document_start', persistAcrossSessions: false }]);
-  await db.put('recordings', [rec], { rec, title: tab.title, host: url.host, started: Date.now(), extension: chrome.runtime.getManifest().version });
-  await setSession({ rec, tabId, started: Date.now() });
-  if (reload) await chrome.tabs.reload(tabId);
-  else {
-    await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, files: SCRIPTS, injectImmediately: true });
-    await chrome.tabs.sendMessage(tabId, { to: 'page', t: 'start', initial: true }).catch(() => {});
+async function confirm(s, m) {
+  if (m.kind === 'initial') return confirmInitial(s, m);
+  const me = await db.get('visits', [s.rec, m.id]); if (!me) return;
+  if (['switch', 'pause'].includes(m.kind)) {     // the screen that is left: only when it shows something not recorded yet
+    const before = (await db.all('visits', s.rec)).filter(v => kept(v) && v.tab === me.tab && v.at < me.at).sort((a, b) => a.at - b.at).at(-1);
+    if (before && before.state === me.state) return setAside(s, m.id, 'nothing new');
   }
-  await badge(await session());
-  return rec;
+  await db.update('visits', [s.rec, m.id], v => v && { ...v, kind: m.kind, action: m.action, settle: m.settle, ...(s.gap ? { resumed: true } : {}) });
+  if (s.gap) await edit(x => ({ ...x, gap: false }));
+  captured();
 }
-export async function stop() {
-  const s = await session(); if (!s) return null;
-  await chrome.tabs.sendMessage(s.tabId, { to: 'page', t: 'state', kind: 'final' }, { frameId: 0 }).catch(() => {});
-  await chain;
-  await chrome.tabs.sendMessage(s.tabId, { to: 'page', t: 'stop' }).catch(() => {});
-  await resourcesFor(s.rec).idle();
-  await db.update('recordings', [s.rec], r => ({ ...r, stopped: Date.now() }));
-  await setSession(null);
+
+// ---- tabs ----
+const inject = async tabId => { await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, files: SCRIPTS, injectImmediately: true }); };
+async function register(scope) {
   await chrome.scripting.unregisterContentScripts({ ids: ['pxc'] }).catch(() => {});
-  await chrome.storage.local.set({ last: s.rec });
-  await badge(null);
+  if (scope.length) await chrome.scripting.registerContentScripts([{ id: 'pxc', js: SCRIPTS, matches: scope, allFrames: true, matchOriginAsFallback: scope.includes('<all_urls>') || undefined, runAt: 'document_start', persistAcrossSessions: false }]);
+}
+// The screen a tab shows when the journey leaves it: the result of its last action, or a page that was only looked at.
+async function leave(s, tabId, kind) {
+  if (await toPage(tabId, { t: 'state', kind, now: true }, { frameId: 0 })) return;
+  await chain;                                                                    // the tab is closed, or on another site
+  const seen = (await db.all('visits', s.rec)).filter(v => v.tab === tabId && v.kind !== 'provisional').sort((a, b) => a.at - b.at).at(-1);
+  if (seen && seen.kind === 'aside' && seen.reason === 'page load') { await db.update('visits', [s.rec, seen.id], v => ({ ...v, kind })); captured(); }
+}
+async function front(tabId) {
+  let from = null;
+  const s = await edit(s => { if (s.paused || s.stopping || s.current === tabId || !s.tabs.includes(tabId)) return null; from = s.current; return { ...s, current: tabId }; });
+  if (s && from !== null && from !== tabId) await leave(s, from, 'switch');
+  refresh();
+}
+// A tab that a page of a recorded tab opened (a link, a pop-up) joins; the click that opened it already leads there, so
+// nothing is left behind. Chrome names every tab's "opener", even that of a new tab the user opens for something else:
+// only the navigation event tells them apart.
+chrome.webNavigation.onCreatedNavigationTarget.addListener(d => { edit(s => s.tabs.includes(d.sourceTabId) ? { ...s, born: [...(s.born || []), d.tabId] } : null); });
+async function join(tab) {
+  for (let n = 0; n < 5; n++) { const s = await session(); if (!s || (s.born || []).includes(tab.id)) break; await new Promise(r => setTimeout(r, 80)); }
+  return edit(s => { if (s.tabs.includes(tab.id) || !(s.born || []).includes(tab.id) || !inScope(s.scope, tab.url)) return null; return { ...s, tabs: [...s.tabs, tab.id], ...(tab.active ? { current: tab.id } : {}) }; });
+}
+/** the user adds the tab in front (and its site) to the recording */
+export async function include(tabId, origins = []) {
+  const before = await session(); if (!before) return null;
+  const s = await edit(s => ({ ...s, tabs: [...new Set([...s.tabs, tabId])], scope: [...new Set([...s.scope, ...origins])] }));
+  if (origins.length) await register(s.scope);
+  if (!s.paused) { await inject(tabId); await toPage(tabId, { t: 'start', initial: true }); }
+  await front(tabId); refresh();
   return s.rec;
 }
 
+// ---- controls ----
+let starting = null;   // Chrome's permission event and the popup can both ask for the same start
+export const start = (tabId, opt) => (starting ??= begin(tabId, opt).finally(() => setTimeout(() => { starting = null; }, 500)));
+async function begin(tabId, { reload = false, origins = null, rec: again = null } = {}) {
+  const tab = await chrome.tabs.get(tabId), url = new URL(tab.url);
+  const granted = ((await chrome.permissions.getAll()).origins || []).filter(o => /^(https?|\*):\/\//.test(o) || o === '<all_urls>');
+  const scope = origins ? origins : granted;
+  const rec = again || new Date().toISOString().replace(/[-:.TZ]/g, '').slice(0, 14) + '-' + crypto.randomUUID().slice(0, 4);
+  await register(scope);
+  await chrome.storage.session.set({ session: { rec, tabs: [tabId], current: tabId, scope: scope.length ? scope : [url.protocol + '//' + url.hostname + '/*'], started: Date.now(), pausedMs: 0, ...(again ? { gap: true } : {}) } });
+  if (again) await db.update('recordings', [rec], r => ({ ...r, interrupted: false, stopped: undefined }));
+  else await db.put('recordings', [rec], { rec, title: tab.title, host: url.host, started: Date.now(), extension: chrome.runtime.getManifest().version });
+  if (reload) await chrome.tabs.reload(tabId);
+  else { await inject(tabId); await toPage(tabId, { t: 'start', initial: true }); }
+  refresh();
+  return rec;
+}
+export async function pause() {
+  const s = await session(); if (!s || s.paused || s.stopping) return null;
+  if (s.current !== null) await leave(s, s.current, 'pause');
+  await chain;
+  await edit(x => ({ ...x, paused: true, pausedAt: Date.now() }));
+  for (const t of s.tabs) await toPage(t, { t: 'stop' });
+  refresh(); return true;
+}
+export async function resume() {
+  const s = await edit(s => s.paused ? { ...s, paused: false, pausedMs: s.pausedMs + Date.now() - s.pausedAt, gap: true } : null); if (!s || s.paused) return null;
+  const [t] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  if (t && s.tabs.includes(t.id)) await edit(x => ({ ...x, current: t.id }));
+  for (const id of s.tabs) { await inject(id).catch(() => {}); await toPage(id, { t: 'start' }); }   // a tab on another site stays out
+  refresh(); return true;
+}
+const recordedTab = async () => { const s = await session(), [t] = await chrome.tabs.query({ active: true, lastFocusedWindow: true }); if (!s) throw new Error('nothing is being recorded'); if (s.paused) throw new Error('the recording is paused'); return t && s.tabs.includes(t.id) ? t.id : s.current; };
+export async function capture() { const r = await toPage(await recordedTab(), { t: 'state', kind: 'manual' }, { frameId: 0 }); if (!r) throw new Error('this page cannot be captured'); await chain; return true; }
+export async function mark() {
+  const tabId = await recordedTab();
+  await chrome.scripting.executeScript({ target: { tabId }, files: ['content/marker.js'], injectImmediately: true });
+  await toPage(tabId, { t: 'mark' }, { frameId: 0 }); return true;
+}
+let stopping = null;
+export const stop = () => (stopping ??= finish().finally(() => { stopping = null; }));
+async function finish() {
+  const s = await session(); if (!s) return null;
+  if (!s.stopping && !s.paused) { await edit(x => ({ ...x, stopping: true })); refresh(); for (const t of [...new Set([s.current, ...s.tabs.slice().reverse()])]) if (t !== null && await toPage(t, { t: 'state', kind: 'final' }, { frameId: 0 })) break; }
+  await edit(x => ({ ...x, stopping: true })); refresh();
+  await chain;
+  for (const t of s.tabs) await toPage(t, { t: 'stop' });
+  const R = resourcesFor(s.rec); await R.restore();
+  await Promise.race([R.idle(), new Promise(r => setTimeout(r, 60000))]);
+  await db.update('recordings', [s.rec], r => ({ ...r, stopped: Date.now() }));
+  await chrome.storage.local.set({ last: s.rec });
+  await endSession();
+  await chrome.scripting.unregisterContentScripts({ ids: ['pxc'] }).catch(() => {});
+  await badge();
+  return s.rec;
+}
+export async function discard(rec) {
+  const s = await session(); if (s && s.rec === rec) return null;
+  await db.discard(rec);
+  const rest = (await db.list('recordings')).sort((a, b) => a.started - b.started).at(-1);
+  await chrome.storage.local.set({ last: rest ? rest.rec : null }); return true;
+}
+
+// ---- recovery ----
+// The worker starts again in the middle of a recording: files it was saving are taken up again. The browser was closed, or
+// the extension reloaded, during a recording: what was saved is kept as the last recording, which can be continued.
+async function recover() {
+  const s = await session();
+  if (s) { await resourcesFor(s.rec).restore(); if (s.stopping) stop(); refresh(); return; }
+  if (starting) return;
+  for (const r of await db.list('recordings')) if (!r.stopped && !starting) { const now = await session(); if (now && now.rec === r.rec) continue; await db.update('recordings', [r.rec], x => x && { ...x, stopped: Date.now(), interrupted: true }); await chrome.storage.local.set({ last: r.rec }); }
+}
+recover().catch(e => console.error('pxc', e));
+
+// ---- messages ----
 chrome.runtime.onMessage.addListener((m, sender, reply) => {
   if (!m || m.to === 'page' || sender.id !== chrome.runtime.id) return;
   const fromPage = !!sender.tab && !sender.url?.startsWith(chrome.runtime.getURL(''));
   (async () => {
     if (!fromPage) {
       if (m.t === 'start') { await setPending(null); return start(m.tabId, m); }
+      if (m.t === 'include') { await setPending(null); return include(m.tabId, m.origins); }
       if (m.t === 'await-permission') return setPending(m);
-      if (m.t === 'stop') return stop();
-      if (m.t === 'status') { const s = await session(); return { session: s, visits: s ? await db.all('visits', s.rec) : [], last: (await chrome.storage.local.get('last')).last }; }
-      return null;
+      const run = { stop, pause, resume, capture, mark, status, discard: () => discard(m.rec) }[m.t];
+      return run ? run() : null;
     }
-    const s = await session();
-    if (!s || sender.tab.id !== s.tabId) return { recording: false };
-    if (m.t === 'hello') return { recording: true, initial: sender.frameId === 0 };
+    let s = await session();
+    if (s && !s.tabs.includes(sender.tab.id) && s.tabs.includes(sender.tab.openerTabId)) s = await join(sender.tab);
+    if (!s || !s.tabs.includes(sender.tab.id) || s.paused || ![sender.url, sender.tab.url].some(u => inScope(s.scope, u))) return { recording: false };
+    if (m.t === 'hello') { refresh(); return { recording: true, initial: sender.frameId === 0 }; }
     return queue(async () => {
-      if (m.t === 'snap') await saveSnap(s, m, sender.tab.id);
-      else if (m.t === 'confirm' && m.kind === 'initial') await confirmInitial(s, m);
-      else if (m.t === 'confirm') { await db.update('visits', [s.rec, m.id], v => v && { ...v, kind: m.kind, action: m.action, settle: m.settle }); await badge(s); }
-      else if (m.t === 'aside') await db.update('visits', [s.rec, m.id], v => v && { ...v, kind: 'aside', reason: m.reason });
-      else if (m.t === 'error') await db.update('recordings', [s.rec], r => r && { ...r, errors: [...(r.errors || []), { where: m.where, message: m.message }] });
+      try {
+        if (m.t === 'snap') await saveSnap(s, m, sender.tab.id);
+        else if (m.t === 'confirm') await confirm(await session() || s, m);
+        else if (m.t === 'aside') await setAside(s, m.id, m.reason);
+        else if (m.t === 'mark') { await db.put('marks', [s.rec, m.mark.id], { ...m.mark, visit: m.visit }); captured(); }
+        else if (m.t === 'unmark') await db.remove('marks', [s.rec, m.id]);
+        else if (m.t === 'error') await failed(s.rec, m.where, m.message);
+      } catch (e) { await failed(s.rec, m.t, String(e && e.message || e)).catch(() => {}); throw e; }
       return true;
     });
   })().then(reply, e => reply({ error: String(e && e.message || e) }));
   return true;
 });
 
-// the popup closes when Chrome asks for site access: the start it asked for continues once access is given
-const setPending = p => chrome.storage.session.set({ pendingStart: p });
-chrome.permissions.onAdded.addListener(async () => { const { pendingStart } = await chrome.storage.session.get('pendingStart'); if (pendingStart && Date.now() - pendingStart.at < 60000) { await setPending(null); await start(pendingStart.tabId, pendingStart); } });
-chrome.tabs.onRemoved.addListener(async id => { const s = await session(); if (s && s.tabId === id) await stop(); });
+// the popup closes when Chrome asks for site access: what it asked for continues once access is given
+const setPending = p => chrome.storage.session.set({ pending: p });
+chrome.permissions.onAdded.addListener(async () => { const { pending: p } = await chrome.storage.session.get('pending'); if (p && Date.now() - p.at < 60000) { await setPending(null); await (p.then === 'include' ? include(p.tabId, p.origins) : start(p.tabId, p)); } });
+chrome.tabs.onActivated.addListener(({ tabId }) => { front(tabId); });
+chrome.windows.onFocusChanged.addListener(async w => { if (w === chrome.windows.WINDOW_ID_NONE) return; const [t] = await chrome.tabs.query({ active: true, windowId: w }); if (t) front(t.id); });
+chrome.tabs.onUpdated.addListener((id, c) => { if (c.status) refresh(); });
+chrome.tabs.onRemoved.addListener(async id => {
+  const s = await session(); if (!s || !s.tabs.includes(id)) return;
+  if (!s.paused && s.current === id) await leave(s, id, 'switch');
+  const n = await edit(x => ({ ...x, tabs: x.tabs.filter(t => t !== id), current: x.current === id ? null : x.current }));
+  if (n && !n.tabs.length) await stop();
+});
+chrome.commands.onCommand.addListener(async c => { try { const s = await session(); if (!s) return; if (c === 'pause') await (s.paused ? resume() : pause()); else if (c === 'capture') await capture(); else if (c === 'mark') await mark(); } catch (e) { console.warn('pxc', e); } });
 
-globalThis.PXC = { start, stop, session, db, resourcesFor };   // reachable from tests and the report page
+globalThis.PXC = { start, stop, pause, resume, capture, mark, include, discard, status, recover, session, db, resourcesFor };   // reachable from tests and the report page

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="popup.css"></head>
+<html lang="en"><head><meta charset="utf-8"><title>Product Experience Capture</title><link rel="stylesheet" href="popup.css"></head>
 <body>
-<header><span id="dot"></span><h1>Product Experience Capture</h1></header>
+<header><span id="dot"></span><h1 id="state">Product Experience Capture</h1><span id="time"></span></header>
 <section id="idle" hidden>
   <p class="site" id="site"></p>
   <label id="relatedRow"><input type="checkbox" id="related" checked> Include related sites <span id="relatedName"></span></label>
@@ -10,11 +10,21 @@
   <p class="note">Record only environments you are authorized to capture. Everything stays on this computer.</p>
 </section>
 <section id="busy" hidden>
-  <dl><dt>Time</dt><dd id="time"></dd><dt>Actions</dt><dd id="actions"></dd></dl>
-  <button id="stop" class="primary">Stop recording</button>
+  <dl class="facts"><div><dd id="screens"></dd><dt>screens</dt></div><div><dd id="actions"></dd><dt>actions</dt></div><div><dd id="marks"></dd><dt>marks</dt></div><div><dd id="size"></dd><dt>MB</dt></div></dl>
+  <p id="activity" role="status"></p>
+  <ul id="warnings" hidden></ul>
+  <div id="outside" hidden><p id="outsideText"></p><button id="include">Include it</button></div>
+  <div class="row"><button id="capture">Capture screen</button><button id="mark">Mark focus</button></div>
+  <div class="row"><button id="pause">Pause</button><button id="stop" class="stop">Stop</button></div>
+  <p class="note" id="keys"></p>
+  <button id="window" class="link">Keep this status open in a small window</button>
+</section>
+<section id="done" hidden>
+  <p class="site" id="lastTitle"></p><p class="note" id="lastFacts"></p>
+  <button id="continue" hidden>Continue this recording here</button>
+  <button id="export" class="primary">Review and export</button>
+  <div class="row links"><button id="report" class="link">Technical report</button><button id="discard" class="link">Discard</button></div>
 </section>
 <p id="message" role="status"></p>
-<button id="export" class="primary" hidden>Export the last recording</button>
-<button id="report" class="link" hidden>Feasibility report of the last recording</button>
 <script type="module" src="popup.js"></script>
 </body></html>

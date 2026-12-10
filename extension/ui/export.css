@@ -2,3 +2,4 @@
 @media (prefers-color-scheme:dark){:root{--ink:#eef1f5;--soft:#a3adba;--bg:#1b2028;--go:#5b92f5}}
 body{margin:0;font:15px/1.5 system-ui,sans-serif;color:var(--ink);background:var(--bg)}main{max-width:560px;margin:48px auto;padding:0 20px}
 h1{font-size:20px}dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px}dt,.note{color:var(--soft)}dd{margin:0}a{color:var(--go);cursor:pointer;text-decoration:underline}
+[hidden]{display:none!important}h2{font-size:15px}#marks{list-style:none;padding:0;display:grid;gap:12px}#marks li{display:grid;grid-template-columns:1fr auto;gap:4px 8px;padding:10px;border:1px solid color-mix(in srgb,var(--ink) 18%,transparent);border-radius:8px}#marks small{color:var(--soft);text-align:right}#marks textarea{font:inherit;min-height:44px;resize:vertical}button{font:inherit;padding:8px 14px;cursor:pointer}#make{background:var(--go);color:#fff;border:0;border-radius:8px;font-weight:600}
