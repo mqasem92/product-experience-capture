@@ -6,7 +6,7 @@
   "license": "UNLICENSED",
   "engines": { "node": ">=24" },
   "scripts": {
-    "test": "node --test \"tests/unit/*.test.js\" \"tests/browser/*.test.js\""
+    "test": "node --test \"tests/unit/*.test.js\" \"tests/browser/*.test.js\" \"tests/integration/*.test.js\""
   },
   "devDependencies": { "playwright": "1.65.1" }
 }

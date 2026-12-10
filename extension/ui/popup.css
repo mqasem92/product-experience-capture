@@ -4,6 +4,7 @@
 header{display:flex;align-items:center;gap:8px;margin-bottom:12px}h1{font-size:14px;margin:0;font-weight:600}
 #dot{width:9px;height:9px;border-radius:50%;background:var(--line)}.rec #dot{background:#d32f2f}
 .site{margin:0 0 10px;font-weight:600;overflow-wrap:anywhere}label{display:block;margin:6px 0}
+button#export{background:none;border:1px solid var(--line);color:var(--ink)}
 button.primary{width:100%;margin-top:10px;padding:10px;border:0;border-radius:8px;background:var(--go);color:#fff;font:inherit;font-weight:600;cursor:pointer}
 .rec button.primary{background:#c62828}button:disabled{opacity:.6}button.link{border:0;background:none;color:var(--go);padding:8px 0 0;font:inherit;cursor:pointer}
 .note,#message{color:var(--soft);font-size:12px;margin:10px 0 0}#message:empty{display:none}

@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert'), path = require('path'), fs = require('fs');
 const { ROOT, serve, launch, flat, byId, textOf } = require('../lib.js');
-const { expand } = require('../../integration/pxcap/expand.js');
+const { expand } = require('../pxcap.js');
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 const svg = c => ({ type: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><rect width="80" height="40" fill="' + c + '"/><circle cx="20" cy="20" r="14" fill="#fff"/></svg>' });
 const html = (body, head = '') => '<!doctype html><html><head><meta charset="utf-8"><title>Fixture</title><style>body{font:16px Arial;margin:20px}button,input,select{font:16px Arial;margin:4px;padding:6px}</style>' + head + '</head><body>' + body + '</body></html>';
@@ -122,7 +122,7 @@ test('fidelity and files: shadow DOM, styles, images, canvas', async () => {
   fs.mkdirSync(path.join(ROOT, 'tests/.out'), { recursive: true }); fs.writeFileSync(path.join(ROOT, 'tests/.out/before.png'), before); fs.writeFileSync(path.join(ROOT, 'tests/.out/after.png'), after);
   await p2.close();
   console.log('visual similarity', (same * 100).toFixed(2) + '%');
-  assert.deepEqual(asked, []); assert.ok(same >= 0.98, 'similarity ' + same);
+  assert.deepEqual(asked, []); assert.ok(same >= 0.995, 'similarity ' + same);
 });
 
 test('a file that changes later does not alter the earlier screen', async () => {
