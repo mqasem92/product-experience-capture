@@ -27,7 +27,7 @@
   const make = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
   function icon(name) { const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path'); s.setAttribute('viewBox', '0 0 24 24'); p.setAttribute('d', ICONS[name]); s.append(p); return s; }
 
-  let bar = null, set = { toolbar: true, theme: 'system' }, at = {}, host = null, root = null, spot = null, spotAt = '', box = null, marking = false, drag = null, timer = 0, drawn = '';
+  let bar = null, set = { toolbar: true, theme: 'light' }, at = {}, host = null, root = null, spot = null, spotAt = '', box = null, marking = false, drag = null, timer = 0, drawn = '';
   const alive = () => { try { return !!chrome.runtime?.id; } catch { return false; } };
   const darkQuery = matchMedia('(prefers-color-scheme:dark)');
   const remember = x => { at = { ...at, ...x }; if (alive()) chrome.storage.local.set({ toolbar: at }).catch(() => {}); };

@@ -1,5 +1,15 @@
 CHANGES
 
+0.3.1
+- Saving a file checks first that nothing is missing. Files still being collected are waited for;
+  if icons or images come from a site that is not allowed yet, you choose: "Allow and save" or
+  "Save without them". Nothing incomplete is saved without you confirming it.
+- If missing files are added after you saved, the recording says so: save it again.
+- Name a recording before you start it (optional), or rename it later on the Recordings page.
+  The file takes that name.
+- New installations start with the light theme. If you already use the extension, yours stays.
+- Saving long recordings uses much less memory.
+
 0.3.0
 - New interface: one state at a time in the extension's window, light and dark.
 - Floating toolbar while recording. It never appears in a recording.

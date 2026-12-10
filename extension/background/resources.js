@@ -69,12 +69,13 @@ export async function processCss(css, base, ref, load, depth = 0) {
 export class Resources {
   constructor(rec, changed = () => {}, full = () => {}) { this.rec = rec; this.full = full; this.open = 0; this.changed = changed; this.seen = new Map(); this.running = 0; this.queue = []; this.waiters = []; }
 
-  once(key, job, kind) {
+  // the full address of a file that failed (retry) stays in this browser: it is never part of a package
+  once(key, job, kind, url) {
     if (!this.seen.has(key)) this.seen.set(key, (async () => {
       const old = await db.get('resources', [this.rec, key]);
-      if (old && !old.error && !old.pending) return old;
+      if (old && !old.error && !old.pending && !old.lacks) return old;
       this.open++; this.changed();
-      try { return await job(); } catch (e) { const r = { key, kind, error: String(e && e.message || e), ...(e && e.info) }; await db.put('resources', [this.rec, key], r).catch(() => {}); if (db.isFull(e)) this.full(); return r; } finally { this.open--; this.changed(); }
+      try { return await job(); } catch (e) { const r = { key, kind, error: String(e && e.message || e), ...(url ? { url: shown(url), retry: url } : {}) }; if (old && old.sha) return old; await db.put('resources', [this.rec, key], r).catch(() => {}); if (db.isFull(e)) this.full(); return r; } finally { this.open--; this.changed(); }
     })());
     return this.seen.get(key);
   }
@@ -96,36 +97,36 @@ export class Resources {
       const get = credentials => fetch(url, { credentials, cache: 'force-cache', signal: AbortSignal.timeout(TIMEOUT) });
       // public servers that allow any site ("*") refuse requests with cookies unless this extension has access to them
       try { res = await get('include').catch(e => { if (e.name === 'TimeoutError') throw e; return get('omit'); }); if (res.ok) buf = await res.arrayBuffer(); }
-      catch (e) { throw Object.assign(new Error(e.name === 'TimeoutError' ? 'timeout' : 'blocked or unreachable'), { info: { url: shown(url), retry: url } }); }  // retry: kept in this browser, never in the package
-      if (!res.ok) throw Object.assign(new Error('HTTP ' + res.status), { info: { url: shown(url) } });
-      if (buf.byteLength > MAX) throw Object.assign(new Error('larger than 32 MB'), { info: { url: shown(url) } });
+      catch (e) { throw new Error(e.name === 'TimeoutError' ? 'timeout' : 'blocked or unreachable'); }
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      if (buf.byteLength > MAX) throw new Error('larger than 32 MB');
       const mime = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
       // a sign-in page in place of a file
-      if (mime === 'text/html' && !/\.html?$/i.test(new URL(url).pathname)) throw Object.assign(new Error('answered with a web page'), { info: { url: shown(url) } });
+      if (mime === 'text/html' && !/\.html?$/i.test(new URL(url).pathname)) throw new Error('answered with a web page');
       return { buf, mime };
     });
   }
-  async store(key, url, buf, mime, kind) {
+  async store(key, url, buf, mime, kind, more) {
     const sha = await sha256(buf);
     if (!await db.has('blobs', [this.rec, sha])) await db.put('blobs', [this.rec, sha], new Blob([buf], { type: mime }));
-    const r = { key, kind, url: shown(url || ''), sha, mime, bytes: buf.byteLength };
+    const r = { key, kind, url: shown(url || ''), sha, mime, bytes: buf.byteLength, ...more };
     await db.put('resources', [this.rec, key], r);
     return r;
   }
-  file({ key, url }) { return this.once(key, async () => { const { buf, mime } = await this.fetch(url); return this.store(key, url, buf, mime, 'file'); }, 'file'); }
+  file({ key, url }) { return this.once(key, async () => { const { buf, mime } = await this.fetch(url); return this.store(key, url, buf, mime, 'file'); }, 'file', url); }
   bytes({ key, dataUrl }) { return this.once(key, async () => { const res = await fetch(dataUrl), buf = await res.arrayBuffer(); return this.store(key, '', buf, (res.headers.get('content-type') || 'image/png').split(';')[0], 'file'); }); }
   sheet({ key, url, text, base }) {
     return this.once(key, async () => {
       const load = async u => new TextDecoder().decode((await this.fetch(u)).buf);
-      const kids = [];
+      const kids = [], lacks = [];                                   // lacks: stylesheets it imports that could not be had
       const css = await processCss(text ?? await load(url), base || url, u => {
         const i = u.indexOf('#'), bare = i < 0 ? u : u.slice(0, i), k = hash(bare);
         kids.push(this.file({ key: k, url: bare }));
         return 'asset:~' + k + '~' + (i < 0 ? '' : u.slice(i));
-      }, load);
+      }, u => load(u).catch(e => { lacks.push({ key: hash(u.split('#')[0]), url: shown(u), error: e.message, retry: u }); throw e; }));
       await Promise.all(kids);                                      // the sheet counts as saved once its files are
-      return this.store(key, url, new TextEncoder().encode(css), 'text/css', 'sheet');
-    }, 'sheet');
+      return this.store(key, url, new TextEncoder().encode(css), 'text/css', 'sheet', lacks.length ? { lacks, request: { key, url, text, base } } : {});
+    }, 'sheet', url);
   }
   async idle() { let n; do { n = this.seen.size; await Promise.all(this.seen.values()); } while (n !== this.seen.size); }
 }

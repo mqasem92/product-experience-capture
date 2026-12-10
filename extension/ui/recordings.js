@@ -1,8 +1,8 @@
 /** The Recordings page: review, save, continue and delete recordings; and the settings (#settings). */
 import * as db from '../store/db.js';
-import { build } from '../package/package.js';
+import { build, lacking } from '../package/package.js';
+import { settle, retry, blocked, sitesOf } from '../package/complete.js';
 import { journey } from '../package/journey.js';
-import { Resources } from '../background/resources.js';
 import { Preview } from './preview.js';
 import { siteAccess } from './sites.js';
 import { $, ask, el, icon, theme, settings, setSetting, many, mb, clock, when, words } from './common.js';
@@ -20,7 +20,7 @@ const name = r => r.title || r.host || 'Recording';
 
 // ---- the list ----
 async function load() { list = await ask({ t: 'recordings' }); if (!list.some(r => r.rec === cur)) { cur = (list.find(r => !r.now) || list[0] || {}).rec; at = 0; } }
-function state(r) { return r.now ? ['w', 'Recording now'] : r.full ? ['w', 'Stopped: no space left'] : r.interrupted ? ['w', 'Interrupted, can be continued'] : r.saved ? ['k', 'File saved'] : ['w', 'Not saved as a file yet']; }
+function state(r) { return r.now ? ['w', 'Recording now'] : r.full ? ['w', 'Stopped: no space left'] : r.interrupted ? ['w', 'Interrupted, can be continued'] : r.outdated ? ['w', 'Save again: files were added'] : r.saved && r.without ? ['w', 'File saved without ' + many(r.without, 'file')] : r.saved ? ['k', 'File saved'] : ['w', 'Not saved as a file yet']; }
 function drawList() {
   $('list').replaceChildren(...list.map(r => { const [c, t] = state(r); return el('button.rc' + (r.rec === cur ? '.on' : ''), { 'aria-current': r.rec === cur ? 'true' : null, onclick: run(async () => { cur = r.rec; at = 0; await open(); }) }, el('b', null, name(r)), el('small', null, when(r.started)), el('small.' + c, null, t)); }));
 }
@@ -34,26 +34,38 @@ async function open() {
   $('library').classList.toggle('none', !list.length);
   if (!r) { $('list').replaceChildren(); box.replaceChildren(el('div.empty', null, el('img', { src: '../icons/128.png', alt: '' }), el('h2', null, 'No recordings yet'), el('p.soft', null, 'Open the product you want to record, then choose Start recording in the extension.'))); return; }
   if (r.now) { box.replaceChildren(el('div.empty', null, el('h2', null, 'This recording is still running'), el('p.soft', null, 'Stop it from the toolbar or the extension, then review it here.'))); return; }
-  if (r.pending) await Promise.race([finish(), new Promise(f => setTimeout(f, 8000))]);
-  gone = await read(); missing = await lost(); draw();
+  const rec = cur;
+  if (r.pending) { await Promise.race([settle(rec), new Promise(f => setTimeout(f, 8000))]); await load(); const now = list.find(x => x.rec === rec); if (now && now.pending < r.pending) await outdate(rec); if (cur !== rec) return; }
+  await refresh();
 }
-// files a stopped worker had not finished
-async function finish() { const R = new Resources(cur); await R.restore(); await R.idle(); }
-// files the page showed but the recording had no access to: their sites can be allowed now
-async function lost() { const head = await db.get('recordings', [cur]), seen = head.loaded || {}; return (await db.all('resources', cur)).filter(x => x.error && (x.retry || x.url) && seen[x.key] < 400); }
-const siteOf = r => { try { const u = new URL(r.retry || r.url); return /^https?:$/.test(u.protocol) ? u.protocol + '//' + u.hostname + '/*' : null; } catch { return null; } };
+// files the kept screens showed but that could not be saved: often their site was not allowed
+async function lost() { return visits.length && (await db.all('resources', cur)).some(x => x.error || x.pending || x.lacks) ? lacking(cur) : []; }
+// files were added after the recording was saved: the file saved earlier lacks them
+const outdate = rec => db.update('recordings', [rec], r => r && r.saved ? { ...r, saved: null, outdated: true } : undefined);
+const hosts = sites => { const l = sites.map(s => new URL(s.replace('*', '')).hostname); return l.slice(0, 3).join(', ') + (l.length > 3 ? ' and ' + many(l.length - 3, 'other site') : ''); };
 
 function draw() {
   const r = list.find(x => x.rec === cur), box = $('detail');
-  const sites = [...new Set(missing.map(siteOf).filter(Boolean))];
+  const sites = sitesOf(missing);
   preview = null;
   const shot = el('div.shot'), over = el('div.marks');
   const tools = [el('button.gh.icon#delete', { title: 'Delete recording', 'aria-label': 'Delete recording', onclick: run(() => remove(r)) }, icon('trash')), r.interrupted ? el('button.gh#continue', { onclick: run(() => again(r)) }, 'Continue') : null, el('button.go#make', { onclick: run(() => save(r)), disabled: !visits.length }, icon('save'), 'Save file')];
-  box.replaceChildren(el('div.top', null, el('div', null, el('p.big', null, name(r)), el('p.soft', null, [r.ms ? clock(r.ms) + ' long' : null, many(visits.length, 'screen'), many(visits.reduce((n, v) => n + v.marks.length, 0), 'mark'), mb(r.bytes) + ' MB'].filter(Boolean).join(', '))), ...tools.filter(Boolean)),
-    ...(missing.length && sites.length ? [el('div.note#lost', null, el('b', null, missing.length === 1 ? '1 file could not be saved' : missing.length + ' files could not be saved'), el('span#what', null, 'The page showed them, for example as icons. They come from ' + sites.map(s => new URL(s.replace('*', '')).hostname).join(', ') + '.'), el('br'), el('button.go#fetch', { onclick: run(() => fetchLost(sites)) }, 'Allow and get them'))] : []),
+  box.replaceChildren(el('div.top', null, el('div', null, title(r), el('p.soft', null, [r.ms ? clock(r.ms) + ' long' : null, many(visits.length, 'screen'), many(visits.reduce((n, v) => n + v.marks.length, 0), 'mark'), mb(r.bytes) + ' MB'].filter(Boolean).join(', '))), ...tools.filter(Boolean)),
+    ...(r.outdated ? [el('div.note#outdated', null, el('b', null, 'Save this recording again'), 'Missing files were added. The file you saved earlier does not include them.')] : []),
+    ...(missing.length && sites.length ? [el('div.note#lost', null, el('b', null, missing.length === 1 ? '1 file could not be saved' : missing.length + ' files could not be saved'), el('span#what', null, 'The page showed them, for example as icons. They come from ' + hosts(sites) + '.'), el('br'), el('button.go#fetch', { onclick: run(() => fetchLost(sites)) }, 'Allow and get them'))] : []),
     ...(visits.length ? [el('div.view', null, el('div.frame', null, shot, over), el('div.steps', null, visits.map((v, i) => el('button' + (v.marks.length ? '.m' : ''), { onclick: () => pick(i), 'aria-label': 'Screen ' + (i + 1) + ': ' + said(v) + (v.marks.length ? ', marked' : '') }, el('b', null, String(i + 1)), el('span', null, said(v))))))] : [el('div.empty', null, el('h2', null, 'No screens'), el('p.soft', null, 'Nothing was captured in this recording.'))]),
     el('div.info'));
   if (visits.length) { preview = new Preview(cur, shot); pick(at); }
+}
+function title(r) {
+  const box = el('div.title'), show = () => box.replaceChildren(el('p.big', null, name(r)), el('button.ic#rename', { title: 'Rename', 'aria-label': 'Rename', onclick: edit }, icon('edit')));
+  function edit() {
+    let over = false;
+    const end = keep => run(async () => { if (over) return; over = true; if (keep && input.value !== name(r)) { await ask({ t: 'rename', rec: r.rec, name: input.value.trim() === r.auto ? '' : input.value }); await load(); Object.assign(r, list.find(x => x.rec === r.rec)); drawList(); } show(); })();
+    const input = el('input#newName', { value: name(r), maxLength: 80, placeholder: r.auto || '', 'aria-label': 'Recording name', onblur: () => end(true), onkeydown: e => { if (e.isComposing) return; if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); end(e.key === 'Enter').then(() => box.querySelector('#rename').focus()); } } });
+    box.replaceChildren(input); input.focus(); input.select();
+  }
+  show(); return box;
 }
 const said = v => words({ kind: v.kind, action: v.action && { ...v.action, name: v.action.target && v.action.target.name } });
 const pick = run(async i => {
@@ -72,20 +84,44 @@ const pick = run(async i => {
   await new Promise(f => setTimeout(f, 60));
   over.replaceChildren(...v.marks.map((m, n) => { const b = m.target ? p.find(doc, m.target.id) : { left: 2, top: 2, width: W - 4, height: over.clientHeight - 4 }; return b ? el('span', { style: `left:${b.left}px;top:${b.top}px;width:${b.width}px;height:${b.height}px` }, el('b', null, String(n + 1))) : null; }).filter(Boolean));
 });
-async function refresh() { gone = await read(); await load(); drawList(); if (preview) { preview.close(); preview = null; } draw(); }
+async function refresh() { gone = await read(); missing = await lost(); await load(); drawList(); if (preview) { preview.close(); preview = null; } draw(); }
 async function removeScreen(v) { for (const id of v.ids) await db.update('visits', [cur, id], x => x && { ...x, removed: true }); await touched(); await refresh(); toast('Screen removed', 'Undo', run(async () => { for (const id of v.ids) await db.update('visits', [cur, id], x => x && { ...x, removed: undefined }); await refresh(); })); }
 async function restore() { for (const v of await db.all('visits', cur)) if (v.removed) await db.update('visits', [cur, v.id], x => ({ ...x, removed: undefined })); await touched(); await refresh(); }
 async function removeMark(m) { const { target, ...rest } = m; await db.remove('marks', [cur, m.id]); await touched(); await refresh(); toast('Mark removed', 'Undo', run(async () => { await db.put('marks', [cur, m.id], { ...rest, ...(target ? { target } : {}) }); await refresh(); })); }
 const touched = () => db.update('recordings', [cur], r => r && { ...r, saved: null });
 
+// Saving: first whatever can still be had is fetched; a file that would lack something is only saved when the user says so.
 async function save(r) {
-  if (saving) return; saving = true; const b = $('make'); if (b) { b.disabled = true; b.replaceChildren('Saving…'); }
+  if (saving) return; saving = true; const rec = r.rec, say = t => { const b = $('make'); if (b && cur === rec) { b.disabled = true; b.replaceChildren(t); } };
+  let gained = false;
   try {
-    const { blob, name: file, summary } = await build(r.rec), a = el('a', { href: URL.createObjectURL(blob), download: file }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-    await db.update('recordings', [r.rec], x => x && { ...x, saved: Date.now() }); await ask({ t: 'seen' });
-    await load(); drawList(); toast('Saved to Downloads as ' + file + ' (' + mb(summary.bytes) + ' MB)');
-  } finally { saving = false; const c = $('make'); if (c) { c.disabled = false; c.replaceChildren(icon('save'), 'Save file'); } }
+    say('Saving…'); await settle(rec, n => say('Getting ' + many(n, 'file') + '…')); say('Saving…');
+    let out = await build(rec), tried = new Set();
+    while (out.lost.length) {
+      const todo = out.lost.filter(x => x.again && !tried.has(x.key));     // a stylesheet that arrives can name more files
+      if (todo.length && tried.size < 2000) {
+        todo.forEach(x => tried.add(x.key)); say('Getting ' + many(todo.length, 'file') + '…'); const before = out.lost.map(x => x.key); await retry(rec, todo); say('Saving…');
+        out = await build(rec); if (before.some(k => !out.lost.some(x => x.key === k))) { gained = true; await outdate(rec); } continue;
+      }
+      const choice = await choose(out.lost, await blocked(out.lost));
+      if (!choice) return; if (choice === 'without') break; tried = new Set();
+    }
+    const { blob, name: file, summary } = out, a = el('a', { href: URL.createObjectURL(blob), download: file }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    const early = !!(list.find(x => x.rec === rec) || r).saved || !!(await db.get('recordings', [rec])).outdated;
+    await db.update('recordings', [rec], x => x && { ...x, saved: Date.now(), outdated: undefined, without: out.lost.length || undefined }); await ask({ t: 'seen' });
+    toast('Saved to Downloads as ' + file + ' (' + mb(summary.bytes) + ' MB)' + (out.lost.length ? ', without ' + many(out.lost.length, 'file') : gained && early ? '. Use it in place of the file you saved earlier' : ''));
+  } finally { saving = false; if (gained && cur === rec) await refresh(); else { await load(); drawList(); if (!list.find(x => x.rec === cur)?.outdated) $('outdated')?.remove(); } const c = $('make'); if (c) { c.disabled = !visits.length; c.replaceChildren(icon('save'), 'Save file'); } }
 }
+// what to do about missing files: 'get' | 'without' | null (do not save)
+const choose = (lost, sites) => new Promise(r => {
+  const d = $('sure'), end = v => { d.close(); r(v); }, one = lost.length === 1, can = lost.some(x => x.again);
+  const get = run(async () => { if (!sites.length || await chrome.permissions.request({ origins: sites })) end('get'); });
+  d.replaceChildren(el('button.ic', { 'aria-label': 'Do not save', title: 'Do not save', onclick: () => end(null) }, icon('close')),
+    el('p.big', null, (one ? '1 file is' : lost.length + ' files are') + ' missing from this recording'),
+    el('p.soft', null, 'Some icons or images will not appear. ' + (sites.length ? (one ? 'It comes from ' : 'They come from ') + hosts(sites) + '.' : (one ? 'It' : 'They') + ' could not be downloaded.')),
+    el('div', null, el('button#without', { className: can ? 'gh' : 'go', autofocus: !can, onclick: () => end('without') }, one ? 'Save without it' : 'Save without them'), can ? el('button.go#get', { autofocus: true, onclick: get }, sites.length ? 'Allow and save' : 'Try again') : null));
+  d.oncancel = () => r(null); d.showModal();
+});
 async function remove(r) {
   if (!await sure('Delete “' + name(r) + '”?', r.saved ? 'The file you saved stays where it is.' : 'It has not been saved as a file and cannot be brought back.', 'Delete')) return;
   await ask({ t: 'discard', rec: r.rec }); cur = null; await open(); toast('Recording deleted');
@@ -102,11 +138,11 @@ async function again(r) {
 }
 async function fetchLost(sites) {
   if (!await chrome.permissions.request({ origins: sites })) return;
-  $('fetch').disabled = true; $('fetch').textContent = 'Getting them…';
-  const R = new Resources(cur); await Promise.all(missing.map(x => R[x.kind === 'sheet' ? 'sheet' : 'file']({ key: x.key, url: x.retry || x.url }))); await R.idle();
-  const n = missing.length; await refreshLost(); toast(missing.length ? many(missing.length, 'file') + ' could not be saved from there either' : n === 1 ? 'The file is saved now' : 'All ' + n + ' files are saved now'); await touched();
+  const rec = cur, n = missing.length; $('fetch').disabled = true; $('fetch').textContent = 'Getting them…';
+  await retry(rec, missing); if (cur !== rec) return;
+  const left = (await lacking(rec)).length; if (left < n) await outdate(rec);
+  await refresh(); toast(left ? many(left, 'file') + ' could not be saved from there either' : n === 1 ? 'The file is saved now' : 'All ' + n + ' files are saved now');
 }
-async function refreshLost() { missing = await lost(); await refresh(); }
 
 // ---- settings ----
 async function drawSettings() {

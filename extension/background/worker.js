@@ -27,6 +27,8 @@ const queue = fn => { const p = chain.then(fn); chain = p.catch(e => console.err
 const gzip = async text => new Blob([await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()]);
 const toPage = (tabId, m, opt) => chrome.tabs.sendMessage(tabId, { to: 'page', ...m }, opt).catch(() => null);
 const failed = (rec, where, message) => db.update('recordings', [rec], r => r && { ...r, errors: [...(r.errors || []), { where, message }] });
+// a name the user gives a recording; without one, it goes by the title of the page it started on
+const tidy = s => [...String(s || '').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069\s]+/g, ' ').trim()].slice(0, 80).join('').trim() || undefined;
 const kept = v => !['provisional', 'aside'].includes(v.kind);
 
 // ---- what a recording holds: for the popup, the toolbar and the Recordings page ----
@@ -39,7 +41,7 @@ async function summary(rec, head) {
   // a file the page itself loaded but that could not be saved; files nobody used are not worth a warning
   const lost = res.filter(r => r.error && head.loaded && head.loaded[r.key] !== undefined && head.loaded[r.key] < 400).length;
   const good = await journey(all, marks), last = good.at(-1);
-  return { rec, title: head.title, host: head.host, started: head.started, stopped: head.stopped, ms: head.ms || 0, saved: head.saved || null, interrupted: !!head.interrupted, full: !!head.full,
+  return { rec, title: head.name || head.title, auto: head.title, outdated: !!head.outdated, without: head.without || 0, host: head.host, started: head.started, stopped: head.stopped, ms: head.ms || 0, saved: head.saved || null, interrupted: !!head.interrupted, full: !!head.full,
     screens: good.length, actions: good.filter(v => v.kind === 'action').length, marks: good.reduce((n, v) => n + v.marks.length, 0), bytes: Math.round(bytes), pending: res.filter(r => r.pending).length,
     last: last ? last.at : null, latest: last ? { kind: last.kind, action: last.action && { type: last.action.type, key: last.action.key, name: last.action.target && last.action.target.name } } : null,
     trail: good.slice(-8).map((v, i) => ({ n: Math.max(0, good.length - 8) + i + 1, marked: v.marks.length > 0 })),
@@ -48,7 +50,7 @@ async function summary(rec, head) {
 async function status() {
   const s = await session(), { last, fresh, toolbar } = await chrome.storage.local.get(['last', 'fresh', 'toolbar']), { pending } = await chrome.storage.session.get('pending');
   const rec = s ? s.rec : last, head = rec && await db.get('recordings', [rec]);
-  const more = { count: (await db.list('recordings')).length, declined: !s && !!pending && Date.now() - pending.at < 300000, hidden: !!(toolbar && toolbar.hidden) };
+  const more = { count: (await db.list('recordings')).length, declined: !s && !!pending && Date.now() - pending.at < 300000, name: pending && pending.name || '', hidden: !!(toolbar && toolbar.hidden) };
   if (!head) return { session: null, ...more };
   return { session: s, ...more, fresh: !s && fresh === rec, where: s ? await place(s) : null, ...await summary(rec, head) };
 }
@@ -155,7 +157,7 @@ export async function include(tabId, origins = []) {
 // ---- controls ----
 let starting = null;   // Chrome's permission event and the popup can both ask for the same start
 export const start = (tabId, opt) => (starting ??= begin(tabId, opt).finally(() => setTimeout(() => { starting = null; }, 500)));
-async function begin(tabId, { reload = false, origins = null, rec: again = null } = {}) {
+async function begin(tabId, { reload = false, origins = null, rec: again = null, name = '' } = {}) {
   const tab = await chrome.tabs.get(tabId), url = new URL(tab.url);
   const granted = ((await chrome.permissions.getAll()).origins || []).filter(o => /^(https?|\*):\/\//.test(o) || o === '<all_urls>');
   const scope = origins ? origins : granted;
@@ -164,8 +166,8 @@ async function begin(tabId, { reload = false, origins = null, rec: again = null 
   const old = again && await db.get('recordings', [again]), { toolbar } = await chrome.storage.local.get('toolbar');
   await chrome.storage.local.set({ last: rec, fresh: null, toolbar: { ...toolbar, hidden: false } }); await setPending(null);
   await chrome.storage.session.set({ session: { rec, tabs: [tabId], current: tabId, scope: scope.length ? scope : [url.protocol + '//' + url.hostname + '/*'], started: Date.now(), pausedMs: -(old && old.ms || 0), ...(again ? { gap: true } : {}) } });
-  if (again) await db.update('recordings', [rec], r => ({ ...r, interrupted: false, full: false, saved: null, stopped: undefined }));
-  else await db.put('recordings', [rec], { rec, title: tab.title, host: url.host, started: Date.now(), extension: chrome.runtime.getManifest().version });
+  if (again) await db.update('recordings', [rec], r => ({ ...r, interrupted: false, full: false, saved: null, outdated: undefined, without: undefined, stopped: undefined }));
+  else await db.put('recordings', [rec], { rec, title: tab.title, name: tidy(name), host: url.host, started: Date.now(), extension: chrome.runtime.getManifest().version });
   if (reload) await chrome.tabs.reload(tabId);
   else { await inject(tabId); await toPage(tabId, { t: 'start', initial: true }); }
   refresh();
@@ -252,7 +254,7 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
       if (m.t === 'start') { await setPending(null); return start(m.tabId, m); }
       if (m.t === 'include') { await setPending(null); return include(m.tabId, m.origins); }
       if (m.t === 'await-permission') return setPending(m);
-      const run = { stop, pause, resume, capture, mark, status, recordings, seen: () => chrome.storage.local.set({ fresh: null }), settled: () => setPending(null), discard: () => discard(m.rec) }[m.t];
+      const run = { stop, pause, resume, capture, mark, status, recordings, seen: () => chrome.storage.local.set({ fresh: null }), settled: () => setPending(null), discard: () => discard(m.rec), rename: () => db.update('recordings', [m.rec], r => r && { ...r, name: tidy(m.name) }) }[m.t];
       return run ? run() : null;
     }
     let s = await session();
@@ -279,9 +281,13 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
   return true;
 });
 
+// The theme of 0.3.0 was System unless chosen otherwise: it stays so for who used it. New installations start with Light.
+export async function upgraded({ reason, previousVersion }) { if (!(reason === 'update' && previousVersion === '0.3.0') && !(await db.list('recordings')).some(r => r.extension === '0.3.0')) return; /* a browser may call it an installation */ const { settings } = await chrome.storage.local.get('settings'); if (!settings || !settings.theme) await chrome.storage.local.set({ settings: { ...settings, theme: 'system' } }); }
+chrome.runtime.onInstalled.addListener(d => { upgraded(d); }); upgraded({}).catch(() => {});
+
 // the popup closes when the browser asks for site access: what it asked for continues once access is given
 const setPending = p => chrome.storage.session.set({ pending: p });
-chrome.permissions.onAdded.addListener(async () => { const { pending: p } = await chrome.storage.session.get('pending'); if (p && Date.now() - p.at < 60000) { await setPending(null); await (p.then === 'include' ? include(p.tabId, p.origins) : start(p.tabId, p)); } });
+chrome.permissions.onAdded.addListener(async () => { const { pending: p } = await chrome.storage.session.get('pending'); if (p && Date.now() - p.at < 60000 && await chrome.permissions.contains({ origins: p.origins || [] })) { await setPending(null); await (p.then === 'include' ? include(p.tabId, p.origins) : start(p.tabId, p)); } });
 chrome.tabs.onActivated.addListener(({ tabId }) => { front(tabId); });
 chrome.windows.onFocusChanged.addListener(async w => { if (w === chrome.windows.WINDOW_ID_NONE) return; const [t] = await chrome.tabs.query({ active: true, windowId: w }); if (t) front(t.id); });
 chrome.tabs.onUpdated.addListener((id, c) => { if (c.status) refresh(); });
@@ -293,4 +299,4 @@ chrome.tabs.onRemoved.addListener(async id => {
 });
 chrome.commands.onCommand.addListener(async c => { try { const s = await session(); if (!s) return; if (c === 'pause') await (s.paused ? resume() : pause()); else if (c === 'capture') await capture(); else if (c === 'mark') await mark(); } catch (e) { console.warn('pxc', e); } });
 
-globalThis.PXC = { start, stop, pause, resume, capture, mark, include, discard, status, recover, session, db, resourcesFor };   // reachable from tests and the report page
+globalThis.PXC = { start, stop, pause, resume, capture, mark, include, discard, status, recover, upgraded, session, db, resourcesFor };   // reachable from tests and the report page

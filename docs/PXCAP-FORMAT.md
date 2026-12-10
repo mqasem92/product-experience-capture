@@ -11,7 +11,7 @@ A ZIP file (methods 0 and 8, no encryption). Readers refuse an unknown major ver
 | `intent.json` | Optional: what the author marked: `marks[]` with `id`, `visit`, `scope` (`element`, `region`, `screen`), `target` (as an action's; none for a screen), `note` |
 
 **Resource keys.** Screens and stylesheets refer to a file as `asset:~<key>~`, optionally followed by `#fragment`; a style node refers to
-its stylesheet with `css: "<key>"`. `manifest.resources[key]` gives the file. A key not there is in `manifest.missing`.
+its stylesheet with `css: "<key>"`. `manifest.resources[key]` gives the file. A key not there is in `manifest.missing` (`key`, `url` without query, `reason`, `used_by_page`: false = the page itself never loaded it, so nothing visible is lost). `missing` can also name a stylesheet another one imports.
 
 **Screen.** Nodes: `type` 0 document, 1 doctype, 2 element (`tag`, `attrs`, `children`, `is_shadow_host`, `is_shadow`, `is_style` + `css`,
 `frame` = the document inside an iframe), 3 text. Every element has `data-capture-id`, the same in all screens of one page load.
@@ -30,6 +30,6 @@ its stylesheet with `css: "<key>"`. `manifest.resources[key]` gives the file. A 
 
 **Version 1.1** (Phase 2) added `tab`, `resumed`, `observed.navigation`, `target.shown`, the kinds `switch` and `pause`, and `intent.json`.
 
-Phase 3 changed nothing in the format.
+Phase 3 changed nothing in the format. From 0.3.1 `recording.title` is the name the user gave, or else the title of the page the recording started on; it is not part of the fingerprint.
 
 **Never included:** passwords, card fields, hidden-input values, scripts, event handlers, token-like URL parameters.

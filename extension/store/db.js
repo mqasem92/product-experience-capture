@@ -2,7 +2,7 @@
  * Local storage of recordings (IndexedDB, this extension only). Every record key starts with the recording id, so a
  * recording can be listed or discarded as a whole. Binary content is stored as Blobs, never Base64.
  *
- *   recordings  [rec]         { rec, title, host, started, stopped, ms, saved?, interrupted?, full?, … }
+ *   recordings  [rec]         { rec, title, name?, host, started, stopped, ms, saved?, without?, outdated?, interrupted?, full?, … }
  *   visits      [rec, id]     one snapshot event: state hash, action, timing
  *   states      [rec, sha]    gzip of a DOM tree
  *   resources   [rec, key]    one referenced file or stylesheet: { url (redacted), status, sha, mime, bytes, error }

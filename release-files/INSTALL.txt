@@ -17,14 +17,15 @@ INSTALL
 
 RECORD
 1. Open the product, click the extension, choose "Start recording".
-   The browser asks for access to the site the first time.
+   A name for the recording is optional. The browser asks for access to the site the first time.
 2. Work as usual. A small toolbar shows the time and the number of screens. Drag it anywhere.
       Capture     keeps the screen as it is now
       Mark focus  points at what matters; a note is optional
       Pause, Stop
    Menus that close when the pointer leaves them: use the keyboard.
       Ctrl+Shift+1 mark focus, Ctrl+Shift+2 capture, Ctrl+Shift+3 pause or resume
-3. Stop, then "Save file". You get one .pxcap file in your downloads.
+3. Stop, then "Save file". You get one .pxcap file in your downloads. If some icons or images
+   come from a site you have not allowed yet, you are asked first.
 
 Recordings stay on your computer until you delete them. Nothing is sent anywhere.
 Record only products and data you are authorized to capture. A recording can hold the business
@@ -37,7 +38,7 @@ UPGRADE (your recordings stay)
 Do not choose "Remove": that deletes the recordings stored in the browser.
 
 FROM VERSION 0.2.0
-Version 0.3.0 counts as a new extension, once. Save the recordings you need first, remove the
+Versions from 0.3.0 on count as a new extension, once. Save the recordings you need first, remove the
 old version, then install this one.
 
 IF "DEVELOPER MODE" CANNOT BE TURNED ON

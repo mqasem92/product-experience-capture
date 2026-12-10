@@ -18,10 +18,11 @@ async function withAccess(then, m) {
   await ask({ t: then, ...m }); window.close();
 }
 const act = fn => async e => { const b = e.currentTarget; say(''); b.disabled = true; try { await fn(); } catch (x) { say(x.message[0].toUpperCase() + x.message.slice(1) + '.'); } b.disabled = false; await show(); };
-const start = rec => withAccess('start', { tabId: tab.id, reload: set.reload, origins: siteAccess(url, set.related), ...(rec ? { rec } : {}) });
+const start = rec => withAccess('start', { tabId: tab.id, reload: set.reload, origins: siteAccess(url, set.related), ...(rec ? { rec } : { name: typed }) });
 const button = (cls, label, fn, ic, key, id) => el('button.' + cls.split(' ').join('.') + (id ? '#' + id : ''), { onclick: act(fn), ...(keys[key] ? { title: keys[key] } : {}) }, ic ? icon(ic) : null, label);
 const facts = st => el('div.facts', null, [[st.screens, 'screen'], [st.actions, 'action'], [st.marks, 'mark']].map(([n, w]) => el('span', null, el('b#' + w + 's', null, String(n)), w + (n === 1 ? '' : 's'))), el('span', null, el('b', null, mb(st.bytes)), 'MB'));
-let seenTo = null;
+let typed = '', seenTo = null;
+const naming = () => el('input.name#name', { value: typed, maxLength: 80, placeholder: 'Recording name (optional)', 'aria-label': 'Recording name (optional)', autocomplete: 'off', oninput: e => { typed = e.target.value; }, onkeydown: e => { if (e.key === 'Enter' && !e.isComposing) $('start').click(); } });
 const trail = st => { const first = st.trail.length ? st.trail[0].n : 1, t = el('div.trail', { 'aria-label': many(st.screens, 'screen') + ' captured' }, first > 1 ? el('span', null, '+' + (first - 1)) : null, st.trail.map((x, i) => el('i' + (x.marked ? '.m' : '') + (seenTo !== null && x.n > seenTo ? '.new' : ''), null, String(x.n)))); seenTo = st.screens; return t; };
 const title = (t, sub) => [el('p.big#state', null, t), sub ? el('p.soft', null, sub) : null];
 
@@ -44,13 +45,14 @@ function view(st) {
   if (st.fresh) return [el('div.row', null, el('div', null, ...title('Recording ready', clock(st.ms) + ' on ' + st.host)), el('span.okc', null, icon('check'))), trail(st), st.warnings.length ? el('p.latest', { title: st.warnings.join('. ') }, st.warnings.join('. ')) : null, facts(st),
     ...(st.screens ? [(() => { const b = button('go', 'Save file', () => page('?rec=' + st.rec + '&save=1'), 'save', null, 'save'); b.style.width = '100%'; return b; })()] : []), el('div.pair', null, button('gh', 'Review', () => page('?rec=' + st.rec), null, null, 'review'), button('gh', 'New recording', () => ask({ t: 'seen' }), null, null, 'new'))];
   if (!usable) return title('This page can’t be recorded', 'Open the product you want to record, then come back here.');
-  if (st.declined) return [...title('Access is needed to record', 'The browser asks before ' + url.hostname + ' can be recorded.'), button('go wide', 'Ask again', () => start(), null, null, 'start'), el('p.fine', null, 'Nothing was recorded.')];
+  if (st.declined) return [...title('Access is needed to record', 'The browser asks before ' + url.hostname + ' can be recorded.'), naming(), button('go wide', 'Ask again', () => start(), null, null, 'start'), el('p.fine', null, 'Nothing was recorded.')];
   return [...title('Ready to record', url.hostname), st.interrupted ? el('div.note', null, el('b', null, 'A recording was interrupted'), many(st.screens, 'screen') + ' of “' + st.title + '” ' + (st.screens === 1 ? 'is' : 'are') + ' safe. ', el('button.lk', { onclick: () => page('?rec=' + st.rec) }, 'Open it')) : null,
-    button('go wide', 'Start recording', () => start(), null, null, 'start'), el('p.fine', null, (set.reload ? 'The page reloads first. ' : '') + 'Everything stays on this computer.')];
+    naming(), button('go wide', 'Start recording', () => start(), null, null, 'start'), el('p.fine', null, (set.reload ? 'The page reloads first. ' : '') + 'Everything stays on this computer.')];
 }
 let st = null, drawn = '';
 async function show() {
   try { st = await ask({ t: 'status' }); } catch { return; }
+  if (st.declined && !drawn) typed = st.name;
   const key = JSON.stringify(st), focus = document.activeElement && document.activeElement.id;
   if (key !== drawn) { drawn = key; document.body.className = !st.session ? '' : st.session.stopping ? 'saving' : st.session.paused ? 'paused' : 'rec'; $('main').replaceChildren(...view(st).filter(Boolean)); if (focus && $(focus)) $(focus).focus(); }
   const s = st.session; if (s && $('time')) $('time').textContent = clock((s.paused ? s.pausedAt : Date.now()) - s.started - s.pausedMs);
