@@ -13,7 +13,7 @@ What was chosen, why, and against what. Change one only knowingly, and write the
 | **Nothing is invented** | A gap stays a gap. No fabricated screens, transitions or actions |
 | **No rules for a single product** | It must work for any web product |
 | **Local only** | Recordings hold business data. No server means nothing to trust or breach |
-| **All rights reserved, private repository** | The owner's choice; no license for now |
+| **All rights reserved, public repository** (public since 1.0.2) | The owner's choice: anyone can download the extension without asking for access. Public is not open source: no license is granted |
 
 ## Capture
 

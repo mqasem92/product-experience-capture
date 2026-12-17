@@ -17,6 +17,7 @@ Before finishing any change, go through [which document for which change](docs/D
 ## Boundaries
 
 - **Only this repository.** The application that reads `.pxcap` files and the private integration kit are separate projects: do not open or change them.
+- **The repository is public** (the owner's decision): everything pushed can be read by anyone. Licensing stays "all rights reserved".
 - **Ask first:** releasing, tagging, making anything public, new features, permissions, dependencies, licenses.
 - **Never commit** recordings, pictures of real products, customer, company or personal data, or code of other projects. Commit with the GitHub noreply address.
 - Do only what was asked. No redesign, no refactoring along the way.

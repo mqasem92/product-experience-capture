@@ -1,6 +1,8 @@
 # Releasing
 
-A release is a ZIP attached to a GitHub Release of the private repository. Only the owner decides to release.
+A release is a ZIP attached to a GitHub Release of the public repository: anyone can download it. Only the owner decides to release.
+
+**Everything pushed is public.** Only the standard ZIP is attached to a release. A store's ZIP, its `author` address and an organization's submission documents never go into the repository or a release.
 
 ## Version numbers
 
@@ -83,7 +85,7 @@ The notes say, in plain words: what changed, how to install and update, **what w
 
 ```sh
 gh release download v<x.y.z> -p "*.zip" -D <empty folder>     # compare its SHA-256 with your ZIP's
-gh repo view --json visibility                                # PRIVATE
+gh repo view --json visibility                                # PUBLIC, the owner's decision (1.0.2)
 ```
 
 ## For an organization's extension store
@@ -106,4 +108,4 @@ Say so in its notes, fix, and publish the next patch. People update by hand, so 
 
 ## Never
 
-Publish recordings, make the repository public, add a license, move a tag, or submit to a store without the owner's decision. Never put an organization's names, groups or addresses in the repository: they belong in the submission, outside it.
+Publish recordings, change the repository's visibility, add a license, move a tag, or submit to a store without the owner's decision. Never put an organization's names, groups or addresses in the repository: they belong in the submission, outside it.

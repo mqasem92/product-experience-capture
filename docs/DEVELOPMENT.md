@@ -42,7 +42,7 @@ The same rule is in [CLAUDE.md](../CLAUDE.md), so that Claude Code sessions foll
 
 ## Set up
 
-You need Node.js 24 or later and Git; on Windows 11, or macOS 14 or later ([details](COMPATIBILITY.md#prerequisites-for-development)). The repository is private: sign in first, for example with `gh auth login`.
+You need Node.js 24 or later and Git; on Windows 11, or macOS 14 or later ([details](COMPATIBILITY.md#prerequisites-for-development)). The repository is public, so cloning needs no sign-in; releasing does (`gh auth login`).
 
 ```sh
 git clone https://github.com/mqasem92/product-experience-capture.git

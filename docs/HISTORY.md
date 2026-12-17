@@ -17,11 +17,11 @@ Work up to 1.0.1 took place on 10 and 11 December 2026.
 | | 0.3.2 | Clicks in the preview, marks managed, continuing a recording |
 | | 0.3.3 | Visited tabs join |
 | | 0.3.4 | Release quality: three bugs found and fixed. Accepted |
-| … official release | **1.0.0** | Same as 0.3.4. Project made independent, documented, history cleaned, published to a private repository |
+| … official release | **1.0.0** | Same as 0.3.4. Project made independent, documented, history cleaned, published to a private repository (public since 1.0.2) |
 | **Phase 4:** across products | 1.0.0 | Closed on the owner's real use, without dedicated validation |
 | **macOS compatibility** | **1.0.1** | Shortcuts, Control+click, tests, packaging, instructions. Not run on a Mac. Accepted |
 | **Closure** | | This documentation. Maintenance begins |
-| **Internal store readiness** | **1.0.2** | Related sites off by default; a store ZIP (no `key`, an `author`); store listing and screenshots; permissions justified one by one. Prepared on 17 December 2026 |
+| **Internal store readiness** | **1.0.2** | Repository made public, so the ZIP can be downloaded without access. Related sites off by default; a store ZIP (no `key`, an `author`); store listing and screenshots; permissions justified one by one. Prepared on 17 December 2026 |
 
 ## Bugs worth remembering
 
