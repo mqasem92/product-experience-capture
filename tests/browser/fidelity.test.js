@@ -43,7 +43,7 @@ test('preview: a screen opened while another is still loading is complete', asyn
   } finally { await X.close(); await A.close(); }
 });
 
-test('including a site asks for its related sites too, as starting on it does', async () => {
+test('including a site asks for its related sites too, as starting on it does, only when the setting is on (off by default)', async () => {
   const C = await serve({ '/main.css': { type: 'text/css', body: '#old{display:none}' } });
   const A = await serve({ '/': '<p>start</p>', '/console': shell('http://cdn.product.localhost:' + C.port + '/main.css') });
   const app = 'http://app.product.localhost', run = async sites => {
@@ -58,8 +58,8 @@ test('including a site asks for its related sites too, as starting on it does', 
     assert.deepEqual(await run(['http://127.0.0.1/*', app + '/*']), [false], 'the exact site alone is not enough');
     assert.deepEqual(await run(['http://127.0.0.1/*', app + '/*', 'http://*.product.localhost/*']), [true]);
     const X = await launch(); try {
-      for (const related of [true, false]) {
-        await X.sw.evaluate(r => chrome.storage.local.set({ settings: { related: r } }), related);
+      for (const related of [undefined, true, false]) {                    // undefined: never chosen, the default
+        await X.sw.evaluate(r => chrome.storage.local.set({ settings: r === null ? {} : { related: r } }), related ?? null);
         const pop = await X.ctx.newPage(); await pop.addInitScript(u => { const send = chrome.runtime.sendMessage.bind(chrome.runtime); chrome.runtime.sendMessage = async m => m.t === 'status' ? { session: { rec: 'x', tabs: [], started: Date.now(), pausedMs: 0 }, where: 'site', at: u, trail: [], warnings: [], screens: 0, actions: 0, marks: 0, bytes: 0 } : send(m); chrome.tabs.query = async () => [{ id: 77, active: true }]; window.close = () => {}; chrome.permissions.request = async o => { window.asked = o.origins; return false; }; }, app + '/');
         await pop.goto(ui(X) + 'popup.html'); await pop.click('#include'); await pop.waitForFunction(() => window.asked); assert.deepEqual(await pop.evaluate(() => asked), [app + '/*', ...(related ? ['http://*.product.localhost/*'] : [])]); await pop.close();
       }

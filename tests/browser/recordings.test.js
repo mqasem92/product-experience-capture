@@ -64,7 +64,7 @@ test('settings are remembered and used; a page that is recorded cannot run anyth
   const X = await launch();
   try {
     const p = await X.ctx.newPage(); await p.goto(url(X) + 'ui/recordings.html#settings'); await p.waitForSelector('#set-toolbar');
-    assert.deepEqual(await p.locator('.tg').evaluateAll(l => l.map(x => x.getAttribute('aria-checked'))), ['true', 'true', 'true']);
+    assert.deepEqual(await p.locator('.tg').evaluateAll(l => l.map(x => x.getAttribute('aria-checked'))), ['true', 'false', 'true'], 'reload on, related sites off, toolbar on');
     await p.click('#set-toolbar'); await p.getByRole('button', { name: 'Dark' }).click(); await wait(200); await p.reload(); await p.waitForSelector('#set-toolbar');
     assert.equal(await p.getAttribute('#set-toolbar', 'aria-checked'), 'false'); assert.ok(await p.evaluate(() => document.documentElement.classList.contains('dark'))); await p.click('#set-toolbar');
     const bad = await serve({ '/': '<!doctype html><title>x</title><p id="x">content</p><img src="nope" onerror="window.ran=1"><svg onload="window.ran=1"></svg><iframe srcdoc="<p>in</p><script>parent.ran=1</script>"></iframe><a href="javascript:1">l</a><style>body{background:url(http://127.0.0.1:1/x)}</style>' });

@@ -2,7 +2,7 @@
 
 The same ZIP and the same source run on both. Nothing is compiled.
 
-**No part of this project has been run on a real Mac yet.**
+**On a real Mac, the project's owner tested the extension by hand, and it worked** (reported 2026-12-17). The macOS version, chip, browser and extension version of that test, and exactly which steps it covered, were not recorded. **The automated tests have not been run on a Mac.**
 
 ## How we know
 
@@ -11,21 +11,22 @@ Four kinds of evidence, not to be mixed:
 | | Meaning |
 |---|---|
 | **Run** | It ran on that system |
+| **By hand** | A person used it on that system; no automated test |
 | **Simulated** | It ran on Windows, with the browser reporting itself as a Mac |
 | **Read** | Established by reading the code and the vendors' documentation |
-| **Open** | Needs a real Mac |
+| **Open** | Not yet established on a real Mac |
 
 | | Windows 11 | macOS |
 |---|---|---|
-| Install, record, save in Chromium | Run | Read · **Open** |
+| Install, record, save | Run | **By hand**, by the owner: worked. Which browser was not recorded |
 | Microsoft Edge, Brave | Run, up to 1.0.0; 1.0.1 was not run there | Read · **Open** |
-| Google Chrome | Run by hand by the project's owner (Chrome refuses automated loading) | Read · **Open** |
+| Google Chrome | Run by hand by the project's owner (Chrome refuses automated loading) | Read · possibly the owner's manual test (browser not recorded) |
 | Vivaldi, Opera, other Chromium | Not tested | Not tested |
-| Permission questions, real shortcuts | Run by hand | **Open** |
+| Permission questions, real shortcuts | Run by hand | Part of the owner's manual test, as far as it used them (not recorded) |
 | Shortcuts assigned as in the manifest | Run | Read: Chromium accepts the Mac entry (loading one with an invalid entry is refused) · **Open** |
 | A changed default moves, a user's own shortcut stays | Run, by changing the default on Windows | Simulated that way · **Open** |
 | Control+click is the right click | Run: it stays a click | Simulated · **Open** |
-| Fresh clone, `npm ci`, tests, packaging | Run | Read · **Open** |
+| Fresh clone, `npm ci`, automated tests, packaging | Run | Read · **Open**: the automated tests have not been run on a Mac |
 | Apple Silicon and Intel | | Read: Playwright ships Chromium for both · **Open** |
 | Click speed, memory | [Measured](PERFORMANCE.md) | **Open** |
 
@@ -102,9 +103,11 @@ PXC_BROWSER="/Applications/Brave Browser.app/Contents/MacOS/Brave Browser" npm t
 $env:PXC_BROWSER = 'msedge'; npm test; Remove-Item Env:PXC_BROWSER
 ```
 
-## First validation on a Mac
+## Completing the validation on a Mac
+
+Done: the owner's manual test (above). Still to do, and to record with the Mac's chip, macOS version, browser and extension version:
 
 1. Install the ZIP in Chrome. Record a short journey, using the three shortcuts, a Control+click on the page and one on the toolbar's Stop. Expect: no screenshot, no extra action, still recording. Save, and look at the preview.
 2. The same in Edge and Brave.
 3. On a development Mac: `npm ci`, `npx playwright install chromium`, `npm test`, `npm run package`.
-4. Write the result, with the Mac's chip and macOS version, into the table above and the [validation record](TESTING.md#validation-record); then update the statements in the [README](../README.md) and `release-files/INSTALL.txt`.
+4. Write the result into the table above and the [validation record](TESTING.md#validation-record); then update the statements in the [README](../README.md) and `release-files/INSTALL.txt`.

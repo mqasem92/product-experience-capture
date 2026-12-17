@@ -86,10 +86,24 @@ gh release download v<x.y.z> -p "*.zip" -D <empty folder>     # compare its SHA-
 gh repo view --json visibility                                # PRIVATE
 ```
 
+## For an organization's extension store
+
+The store takes its own ZIP: `manifest.json` at the top, no text files, no `key` (the store gives the identity), and an `author`. These change only in the packaged manifest; `extension/manifest.json` keeps its `key`.
+
+```sh
+node scripts/release.js --no-tests --store <file> --private <file>     # <file>: one e-mail address, kept outside the repository
+```
+
+It makes `release/product-experience-capture-<x.y.z>-store.zip`. The scan for private data allows that one address, in the manifest's `author` and nowhere else. An `@example.com` address is a placeholder: the build warns, and it is not for submission. Test the store ZIP as the ordinary one, with `PXC_EXTENSION` set to the folder it was extracted to. One test does not apply to it: *an upgrade and another folder keep every recording* proves the identity that `key` fixes, and fails without `key`, as it should. Packaging skips it for a store ZIP; skip it by hand too (`--test-skip-pattern`). The ordinary ZIP keeps it.
+
+**Screenshots** for the listing, 1280×800, from an invented product: `node scripts/store-screenshots.js` → `store-listing/screenshots/`. Look at each before use. Descriptions: [store-listing/LISTING.md](../store-listing/LISTING.md).
+
+**A store copy updates by itself**, so a mistake reaches everyone at once. Every update of a copy published in a store is tested as a full release, and a bad one is fixed by the next version: a store does not go back. Submitting, and the organization's review, are the owner's.
+
 ## If a release is bad
 
 Say so in its notes, fix, and publish the next patch. People update by hand, so tell them. Do not delete the tag.
 
 ## Never
 
-Publish recordings, make the repository public, add a license, or move a tag without the owner's decision.
+Publish recordings, make the repository public, add a license, move a tag, or submit to a store without the owner's decision. Never put an organization's names, groups or addresses in the repository: they belong in the submission, outside it.

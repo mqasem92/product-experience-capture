@@ -10,7 +10,7 @@ Product Experience Capture: a Chromium extension (Manifest V3, plain JavaScript,
 3. Keep true: diagrams, specifications, user guide, compatibility, test results, known limitations, changelog.
 4. Update or remove what is outdated or superseded.
 5. **Never document something proposed as implemented.** Ideas go under *Deferred* in docs/DECISIONS.md.
-6. Say how a thing is known: run, simulated, read, or open. Never claim a test that was not run; **nothing has been run on a real Mac.**
+6. Say how a thing is known: run, simulated, read, or open. Never claim a test that was not run. **On a real Mac only the owner's manual test has been run (reported successful); the automated tests have not been run there.**
 
 Before finishing any change, go through [which document for which change](docs/DEVELOPMENT.md#which-document-for-which-change) and say which documents you updated, or why none needed it. Each fact has [one home](docs/README.md#where-each-fact-lives): link, do not copy.
 

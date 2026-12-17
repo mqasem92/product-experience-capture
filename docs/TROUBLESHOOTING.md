@@ -10,6 +10,8 @@ For developers: [debugging](DEVELOPMENT.md#debugging). What cannot work at all: 
 | "Manifest file is missing or unreadable" | The wrong folder was selected | Select the folder that contains `manifest.json`, after extracting the ZIP |
 | The extension vanished or is broken after a while | Its folder was moved or deleted | Put it back and press **Reload**, or load it from the new place. The recordings belong to the extension's fixed identity, not to the folder |
 | Recordings are gone | The extension was removed, or the browser's data for it was cleared | They cannot be brought back. Saved files are not affected |
+| Recordings are gone after installing from the store | The store copy is a separate extension from the ZIP copy | Open the ZIP copy, if still installed, and save them as files. [Moving to the store](USER-GUIDE.md#install-from-your-organizations-store) |
+| A shortcut works in neither copy | The ZIP copy and the store copy are both installed | Remove one, after saving its recordings |
 | Still the old version after updating | The extension was not reloaded | Press **Reload**. The version is under **Settings > About** |
 
 ## Recording
@@ -35,7 +37,7 @@ For developers: [debugging](DEVELOPMENT.md#debugging). What cannot work at all: 
 | Problem | Cause | What to do |
 |---|---|---|
 | "*n* files are missing from this recording" | Icons, images or styles from a site you have not allowed, or that failed | **Allow and save**, or **Try again**. Otherwise **Save without them** |
-| A screen shows a message or layout the product never showed | A style file is missing: styles can hide text | **Allow and get them** on the Recordings page, then save again |
+| A screen shows a message or layout the product never showed | A style file is missing: styles can hide text | **Allow and get them** on the Recordings page, then save again. A product that keeps its styles on another address of its own may need *Include related sites* ([read what it asks](USER-GUIDE.md#tabs-and-sites)) |
 | A frame is empty | Frames from other sites cannot be captured | [Known limitation](../README.md#known-limitations) |
 | A long list is cut off | Only the rows on screen existed | Scroll and **Capture** |
 | No blue mark for a click | A key, a drag, a click in a frame, or no reliable position | Nothing is drawn without evidence |

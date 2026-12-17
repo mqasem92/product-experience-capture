@@ -4,9 +4,9 @@ A browser extension that records product journeys. You work in a web application
 as it was when you acted, what you did, and what you marked as important, and saves it all as one compact `.pxcap` file.
 
 Screens are kept as page content (HTML, styles, images, fonts), not as video or pictures, so a recording can be turned into
-something else later. Everything stays on your computer.
+something else later. Recordings stay on your computer; the only requests the extension makes are for the files the recorded pages show.
 
-Version 1.0.1, in maintenance. **[All documentation](docs/README.md)**
+Version 1.0.2, in maintenance. **[All documentation](docs/README.md)**
 
 | I want to… | |
 |---|---|
@@ -38,9 +38,13 @@ Version 1.0.1, in maintenance. **[All documentation](docs/README.md)**
 
 Version 120 or later, on Windows and macOS. Not for Firefox or Safari.
 
-**macOS:** the same ZIP. The code was reviewed for macOS and the differences are tested on Windows; it has **not yet been run on a Mac** ([details](docs/COMPATIBILITY.md)).
+**macOS:** the same ZIP. Tested by hand on a real Mac by the project's owner, successfully; the automated tests have not been run on a Mac ([details](docs/COMPATIBILITY.md)).
 
 ## Install
+
+**From your organization's internal extension store**, where it is published there: install it like any other extension, and it updates by itself. If you used the ZIP before, save the recordings you need as `.pxcap` files first, then remove that copy: the two are separate extensions, with separate recordings and the same shortcuts.
+
+**From the ZIP:**
 
 1. Download `product-experience-capture-<version>.zip` from the repository's Releases, and extract it to a folder that will stay where it is.
 2. Open `chrome://extensions` (`edge://extensions`, `brave://extensions`) and turn on **Developer mode**.
@@ -55,7 +59,7 @@ Do not choose **Remove**: that deletes the recordings stored in the browser.
 2. Work as usual. **Mark focus** points at what matters.
 3. **Stop**, then **Save file**: one `.pxcap` file in your downloads. [More](docs/USER-GUIDE.md)
 
-> **Record only products and data you are authorized to capture.** Passwords, card fields and the like are never saved, but other text on the
+> **Record only products and data you are authorized to capture.** Passwords, card fields and the like are masked when recognized (best effort), and other text on the
 > screen **is**, including names and account data. By default **a tab you visit joins the recording if you have allowed its site, whichever site
 > that is**: pause before you look at something private. [Security and privacy](docs/SECURITY.md)
 
@@ -66,13 +70,15 @@ Do not choose **Remove**: that deletes the recordings stored in the browser.
 - **Long lists** that load as you scroll: only the rows shown are recorded. A video is shown as its poster.
 - **Focus markers** do not reappear for editing after the page is reloaded; they stay in the recording.
 - **A site allowed during a recording** is recorded from then on; what you did there before is not.
-- **Related sites** of an address such as `example.co.uk`: the browser is asked for all of `co.uk`. Decline, and switch *Include related sites* off.
+- **Related sites** (a setting, off by default): for an address such as `example.co.uk` the browser is asked for all of `co.uk`, and for a customer's address on a shared domain, for every customer's. Decline, and leave *Include related sites* off.
+- **A click made at once in a newly opened tab** was, once in ten test runs, not recorded; the tab itself joined. Not yet explained ([finding](docs/TESTING.md#validation-record)). If a click matters, wait a moment after a new tab loads, or use **Capture**.
 - **Editing a note** after saving does not remind you to save again.
 - **Secrets** are recognized by their field; one shown as ordinary text is recorded.
 - **Speed:** the limit is 50 ms added to a click on a very heavy page. Edge is at the limit, and a busy computer exceeds it in every browser ([measurements](docs/PERFORMANCE.md#deviations)).
 - **Memory:** saving 71 screens takes up to 170 MB for a moment, 213 screens up to 225 MB.
-- **macOS:** not yet run on a Mac.
-- **Company-managed browsers** may not allow extensions outside their store. There are no automatic updates.
+- **macOS:** tested by hand only; the automated tests have not been run on a Mac.
+- **Company-managed browsers** may not allow extensions outside their store. Installed from the ZIP, there are no automatic updates; from an organization's store, updates come by themselves ([Install](#install)).
+- **The store copy is another extension** to the browser than the one from the ZIP: recordings do not move between them. Save the ones you need as files first.
 
 ## Development
 

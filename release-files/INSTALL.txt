@@ -1,7 +1,7 @@
 PRODUCT EXPERIENCE CAPTURE: INSTALL AND UPGRADE
 
 Works in Google Chrome, Microsoft Edge, Brave and other Chromium browsers (version 120 or later),
-on Windows and Mac. The Mac has had a code review, but no test on a real Mac yet.
+on Windows and Mac. On a Mac it has been tested by hand; the automated tests run on Windows.
 
 INSTALL
 1. Extract the ZIP to a folder that will stay where it is, for example in your Documents.
@@ -34,9 +34,12 @@ RECORD
 3. Stop, then "Save file". You get one .pxcap file in your downloads. If some icons or images
    come from a site you have not allowed yet, you are asked first.
 
-Recordings stay on your computer until you delete them. Nothing is sent anywhere.
+Recordings stay on your computer until you delete them, and leave it only as files you save.
+While recording, the extension downloads the images, fonts and styles the recorded pages show,
+from the servers of those pages. It sends no recording, and no usage data, anywhere.
 Record only products and data you are authorized to capture. A recording can hold the business
-data shown on the screens: share the file only with people who may see it.
+data shown on the screens: share the file only with people who may see it. Passwords and similar
+fields are masked when they are recognized; that is best effort, so review a recording first.
 
 UPGRADE (your recordings stay)
 1. Stop any recording.
@@ -50,3 +53,9 @@ old version, then install this one.
 
 IF "DEVELOPER MODE" CANNOT BE TURNED ON
 Your company manages the browser. Ask your IT team, or use another Chromium browser.
+
+FROM YOUR ORGANIZATION'S EXTENSION STORE
+Where it is published in your organization's internal store, install it from there instead; it
+then updates by itself. The store copy is a separate extension from this one: it does not see
+recordings made here. Save the recordings you need as files, remove this copy, then install
+from the store. Keeping both makes the shortcuts clash.

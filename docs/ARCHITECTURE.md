@@ -72,7 +72,7 @@ flowchart LR
 | Shared | [ui/common.js](../extension/ui/common.js), [ui/sites.js](../extension/ui/sites.js) | Theme, settings, builders; site patterns |
 
 Manifest V3, plain JavaScript modules, no build step, libraries, web fonts, backend or external services. The manifest's `key` fixes the extension's identity, so that
-recordings survive updates and a moved folder: **never change it.**
+recordings survive updates and a moved folder: **never change it.** A store's ZIP leaves it out, and the store gives that copy its own identity ([Releasing](RELEASING.md#for-an-organizations-extension-store)).
 
 **Content scripts** are not in the manifest: the worker registers them at run time, for the allowed sites only, in all frames, at `document_start`
 (`register`), and puts them into tabs already open (`inject`). **Their order matters:** serializer, toolbar, recorder, marker. The toolbar loads before the recorder so that its listeners come first.
@@ -247,7 +247,7 @@ flowchart TD
 - **Limits:** 6 at once, 20 s, 32 MB. A web page in place of a file is refused.
 - **"The page loaded it":** the recorder notes which files the page itself loaded (`PerformanceObserver`). A missing file the page never loaded, such as a declared but unused font, is listed but not counted.
 
-A product often keeps styles on another server that allows no reading from outside. So starting on a site, and including one, both ask for its related sites (`siteAccess`). Without a stylesheet a screen can show content that only styles hide.
+A product often keeps styles on another server that allows no reading from outside. With the setting `related` on (off by default since 1.0.2), starting on a site and including one both ask for its related sites too (`siteAccess`). With it off, such a file is listed as missing, and saving asks for exactly its site (`blocked()` in `complete.js`). Without a stylesheet a screen can show content that only styles hide.
 
 ## Storage
 
@@ -309,7 +309,7 @@ Clicks are drawn only from what was recorded: the element, and the point (`actio
 **Known edge cases**
 
 - A choice in a native list opened by keyboard, made after about a second, is a changed value but not an action.
-- `relatedSite()` drops the first label of a host with three or more: `example.co.uk` gives `*.co.uk`, far too broad. The browser shows this before granting it.
+- `relatedSite()` drops the first label of a host with three or more: `example.co.uk` gives `*.co.uk`, and `acme.my.example.com` gives every customer under `my.example.com`. Far too broad; hence off by default (1.0.2). The browser shows the pattern before granting it.
 - Editing a note does not mark a saved recording as changed.
 - Times in recording ids and file names are UTC.
 - The size shown for a recording is an estimate: stylesheets count as a fifth of their size.

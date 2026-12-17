@@ -1,6 +1,6 @@
 # Documentation
 
-Describes version **1.0.1**. The project is in maintenance: see the [documentation rule](DEVELOPMENT.md#definition-of-done).
+Describes version **1.0.2**. The project is in maintenance: see the [documentation rule](DEVELOPMENT.md#definition-of-done).
 
 ## Use it
 
@@ -30,7 +30,8 @@ Describes version **1.0.1**. The project is in maintenance: see the [documentati
 | [Releasing](RELEASING.md) | How do I publish a version? |
 
 Elsewhere: [project overview and known limitations](../README.md), [rules for Claude Code](../CLAUDE.md),
-[install guide in the ZIP](../release-files/INSTALL.txt), [changelog](../release-files/CHANGELOG.txt), [third-party notice](../release-files/NOTICE.txt).
+[install guide in the ZIP](../release-files/INSTALL.txt), [changelog](../release-files/CHANGELOG.txt), [third-party notice](../release-files/NOTICE.txt),
+[store listing and screenshots](../store-listing/LISTING.md).
 
 ## Where each fact lives
 
@@ -41,7 +42,8 @@ A fact is written once; other pages link to it.
 | Known limitations | [README](../README.md#known-limitations) |
 | Changes by version | [CHANGELOG.txt](../release-files/CHANGELOG.txt) |
 | Shortcuts, settings, wording of the interface | [User guide](USER-GUIDE.md) |
-| Permissions, what is never saved | [Security](SECURITY.md) |
+| Permissions and why each is needed, what is never saved | [Security](SECURITY.md) |
+| Store descriptions and screenshots | [Store listing](../store-listing/LISTING.md) |
 | Measurements | [Performance](PERFORMANCE.md) |
 | Test results | [Testing](TESTING.md#validation-record) |
 | What was checked on which system | [Windows and macOS](COMPATIBILITY.md) |

@@ -1,6 +1,6 @@
 # User guide
 
-Product Experience Capture records what you do in a web product, screen by screen, into one `.pxcap` file. Everything stays on your computer.
+Product Experience Capture records what you do in a web product, screen by screen, into one `.pxcap` file. Recordings stay on your computer until you save or delete them; while recording, the extension downloads the files the recorded pages show ([Security](SECURITY.md)).
 
 > Record only products and data you are authorized to capture. A recording can hold the business data shown on the screens.
 
@@ -20,7 +20,13 @@ Product Experience Capture records what you do in a web product, screen by scree
 Works in Google Chrome, Microsoft Edge, Brave and other Chromium browsers, version 120 or later, on Windows and macOS. Not in Firefox or Safari.
 What was tested where: [Windows and macOS](COMPATIBILITY.md).
 
-### Install
+### Install from your organization's store
+
+Where your organization has published it in its internal extension store, install it from there like any other extension. It updates by itself.
+
+The store copy is a **separate extension** from one installed from the ZIP: each has its own recordings, and both would claim the same shortcuts. Moving from the ZIP: save the recordings you need as `.pxcap` files, remove the ZIP copy, then install from the store. Recordings saved as files stay usable; they cannot be loaded back into the extension.
+
+### Install from the ZIP
 
 1. Download `product-experience-capture-<version>.zip` from the repository's Releases.
 2. Extract it to a folder that will stay where it is. The browser runs the extension from there.
@@ -33,7 +39,7 @@ What was tested where: [Windows and macOS](COMPATIBILITY.md).
 
 ### Update
 
-There are no automatic updates.
+From a store: by itself. From the ZIP: by hand.
 
 1. Stop any recording.
 2. Replace the contents of the folder with those of the new ZIP.
@@ -102,8 +108,9 @@ A recording interrupted by closing the browser also has **Continue** on the Reco
 
 ## Tabs and sites
 
-**The browser asks for access site by site.** With **Include related sites** on, it also asks for the product's other addresses: for `app.example.com`, everything under `example.com`.
-Read what the browser asks. For an address such as `example.co.uk` the rule is too broad and names all of `co.uk`: decline, switch the setting off, and start again.
+**The browser asks for access site by site**, for the site you record and nothing else. Files a page keeps on another server that could not be had are listed when you save, and the browser then asks for exactly those sites.
+**Include related sites** (off unless you switch it on) also asks, when you start, for the product's other addresses: for `app.example.com`, everything under `example.com`.
+Read what the browser asks. The rule can be far too broad: for `example.co.uk` it names all of `co.uk`, and for an address shared by many customers, such as `acme.my.example.com`, it names every customer's site under `my.example.com`. Decline, and switch the setting off.
 
 Which tabs join is set under **Settings > Tab recording behavior**:
 
@@ -198,7 +205,7 @@ On a Mac it is the **Control** key, not Command. To change them: **Settings > Ke
 | Setting | Default | |
 |---|---|---|
 | Reload the page before recording | On | Starts from a clean page |
-| Include related sites | On | Also asks for the product's other addresses |
+| Include related sites | Off (since 1.0.2) | Also asks for the product's other addresses. [Read what the browser asks](#tabs-and-sites) |
 | Show the floating toolbar | On | |
 | Tab recording behavior | Automatically include tabs | [Tabs and sites](#tabs-and-sites) |
 | Theme | Light | System, Light or Dark. Also for the toolbar and marking |

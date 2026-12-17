@@ -42,7 +42,8 @@ Several files at once: add `--test-concurrency=1`. Browsers side by side disturb
 | `recordings.js`, `preview.js` | `recordings`, `refine`, `saving`, `fidelity` |
 | `manifest.json` | `platform` (both), `permissions`, `recordings` |
 | `theme.css`, wording | `recordings`; look at the pictures in `tests/.out/` |
-| `release.js` | `node scripts/release.js --no-tests` |
+| `release.js` | `node scripts/release.js --no-tests`, and with `--store <file>`; plant an address in a copy to see the scan fail |
+| `store-screenshots.js` | Run it; it checks 1280×800. Look at the pictures |
 
 | Step up to | When |
 |---|---|
@@ -72,7 +73,7 @@ Several files at once: add `--test-concurrency=1`. Browsers side by side disturb
 | `browser/recordings` | 6 | Version and permissions, updates, full disk, Recordings page, popup |
 | `browser/refine` | 6 | Preview clicks, marks again, continuing, tooltips |
 | `browser/tabs` | 5 | Tabs that join |
-| `browser/fidelity` | 3 | Cookies, preview, related sites |
+| `browser/fidelity` | 3 | Cookies, preview, related sites (off by default) |
 | `browser/permissions` | 3 | The real manifest |
 | `browser/platform` | 2 | Control+click |
 
@@ -82,24 +83,29 @@ Several files at once: add `--test-concurrency=1`. Browsers side by side disturb
 
 ## What only a person can test
 
-Google Chrome, permission questions, real shortcuts, the look of real products, sign-in with company accounts, incognito, and [a real Mac](COMPATIBILITY.md#first-validation-on-a-mac).
+Google Chrome, permission questions, real shortcuts, the look of real products, sign-in with company accounts, incognito, and [a real Mac](COMPATIBILITY.md#completing-the-validation-on-a-mac).
 
 ## Validation record
 
 ### Latest
 
-| | 1.0.0: full regression | 1.0.1: focused |
-|---|---|---|
-| Date | 2026-12-11 | 2026-12-11 |
-| On | The release ZIP | The release ZIP, from a fresh clone |
-| Chromium | 60 of 60 | 49 of 49: `css`, `package`, `platform` ×2, `tabs`, `refine`, `capture`, `toolbar`, `session` |
-| Edge | 60 of 60 | Not run |
-| Brave | 60 of 60 | Not run |
-| Click delay (p95, limit 50 ms) | Chromium 44, Brave 31, **Edge 51–73: over, accepted** | Chromium 28 |
-| Update | From 0.3.0: recordings and theme kept | From 1.0.0: recordings, settings and own shortcuts kept |
-| Fresh clone | Installs, tests and packages by itself | The same |
-| Google Chrome | By hand, by the owner | Accepted by the owner |
-| Mac | Not run | Not run; [simulated and read](COMPATIBILITY.md#how-we-know) |
+| | 1.0.0: full regression | 1.0.1: focused | 1.0.2: full |
+|---|---|---|---|
+| Date | 2026-12-11 | 2026-12-11 | 2026-12-17 |
+| On | The release ZIP | The release ZIP, from a fresh clone | The store ZIP and the ordinary ZIP, as packaging extracts them. In the working folder, not a fresh clone (the changes are not committed yet) |
+| Chromium | 60 of 60 | 49 of 49: `css`, `package`, `platform` ×2, `tabs`, `refine`, `capture`, `toolbar`, `session` | Store ZIP 61 of 61 (the fixed-identity test does not apply to it). Ordinary ZIP 61 of 62: see the finding below. Unit 7 of 7 |
+| Edge | 60 of 60 | Not run | Store ZIP 61 of 61 |
+| Brave | 60 of 60 | Not run | Store ZIP 61 of 61 |
+| Click delay (p95, limit 50 ms) | Chromium 44, Brave 31, **Edge 51–73: over, accepted** | Chromium 28 | Store ZIP, first try each: Chromium 21, Edge 28, Brave 21. Ordinary ZIP: not reached |
+| Update | From 0.3.0: recordings and theme kept | From 1.0.0: recordings, settings and own shortcuts kept | The upgrade test passed on the ordinary ZIP (earlier focused run). Not by hand. A store copy is a new installation |
+| Fresh clone | Installs, tests and packages by itself | The same | Not done |
+| Packaging | | | Both ZIPs built repeatedly, same bytes. Store ZIP: `manifest.json` at the top, no `key`, `author` set. The scan still refused an address planted in a copy, and the author's address outside the manifest |
+| New test | | | Related sites off by default (`fidelity`): failed before the change, passes after |
+| Screenshots | | | Five, 1280×800, invented product; looked at |
+| Google Chrome | By hand, by the owner | Accepted by the owner | Not yet by hand for 1.0.2 |
+| Mac | Not run | Not run; [simulated and read](COMPATIBILITY.md#how-we-know) | **By hand, by the owner: worked** (reported 2026-12-17; macOS version, browser and extension version not recorded). Automated tests not run on a Mac |
+
+**Finding, 1.0.2, accepted by the owner as a [known limitation](../README.md#known-limitations), not yet explained:** in the ordinary ZIP's packaging run, *tabs the user switches to or opens join…* (`tabs.test.js`) lost one action: the click in a new tab the user opens and uses at once (`t3`, "fresh"). The tab itself joined; only that immediate click was missing. The test then passed 5 times of 5 on that ZIP, alone, and 3 times of 3 on the store ZIP, which has the same code: 1 failure in 10 runs. The tab code did not change in 1.0.2, so the cause predates it; it was not reproduced, and not tried under load. It resembles the 0.3.3 loss of a joining tab's actions ([History](HISTORY.md#bugs-worth-remembering)). The ordinary ZIP was therefore built with `--no-tests`; its extension files equal the store ZIP's apart from the manifest's `key` and `author`.
 
 The 60 exclude the click-delay test, which is measured apart. For 1.0.0 the packaging command stopped at Edge's click delay; the owner waived it, and the remaining checks were run one by one. 1.0.1 was packaged with `--no-tests`, and its tests run separately on the ZIP.
 
@@ -114,7 +120,7 @@ The 60 exclude the click-delay test, which is measured apart. For 1.0.0 the pack
 | **Long recording** | 30 minutes, 133 actions, 137 screens: nothing lost | 0.3.1 |
 | **A tab joining while its page loads** | 3 of 24 runs lost actions; after the fix none of 30 | 0.3.4 |
 | **Export, memory, click speed** | [Performance](PERFORMANCE.md) | |
-| **Updates** | 0.3.0 → 0.3.2, 0.3.3, 0.3.4, 1.0.0; 1.0.0 → 1.0.1 | |
+| **Updates** | 0.3.0 → 0.3.2, 0.3.3, 0.3.4, 1.0.0; 1.0.0 → 1.0.1. A store copy is a new installation, not an update | |
 
 ### Accepted by the owner in real use
 
@@ -125,4 +131,5 @@ The 60 exclude the click-delay test, which is measured apart. For 1.0.0 the pack
 | Recording across tabs | 0.3.3 |
 | Release quality, after two reported observations were fixed | 0.3.4 |
 | Use across different products: closed without further dedicated validation | 1.0.0 |
-| macOS compatibility changes (not run on a Mac) | 1.0.1 |
+| macOS compatibility changes (not run on a Mac at the time) | 1.0.1 |
+| Use on a real Mac, by hand (details not recorded) | Reported 2026-12-17 |

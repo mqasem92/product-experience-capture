@@ -1,5 +1,14 @@
 CHANGES
 
+1.0.2
+- "Include related sites" is now off unless you switch it on (Settings). The browser then asks
+  only for the site you record, for example app.example.com, and no longer for everything under
+  example.com. If you never changed this setting, it is now off. Files a page keeps on another
+  server that could not be had are listed when you save, and the browser asks for exactly those
+  sites.
+- A package for an organization's internal extension store, besides the ZIP. Recording, saving
+  and the .pxcap files are unchanged.
+
 1.0.1
 - Mac: the shortcuts are now Control+Shift+1, 2 and 3. Pause was Command+Shift+3, which takes a
   screenshot on a Mac instead, so the recording went on. Shortcuts you set yourself are kept.

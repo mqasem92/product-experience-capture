@@ -37,6 +37,7 @@ The same rule is in [CLAUDE.md](../CLAUDE.md), so that Claude Code sessions foll
 | A system or browser | [Windows and macOS](COMPATIBILITY.md) |
 | A choice between real alternatives | [Decisions](DECISIONS.md) |
 | A limit found or lifted | [README](../README.md#known-limitations) |
+| What the interface looks like or says, or what it does in a store's words | [Store listing](../store-listing/LISTING.md); its screenshots made again (`node scripts/store-screenshots.js`) |
 | A release | [CHANGELOG.txt](../release-files/CHANGELOG.txt), [validation record](TESTING.md#validation-record), [History](HISTORY.md), the version in [docs/README.md](README.md) |
 
 ## Set up

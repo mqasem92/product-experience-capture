@@ -4,7 +4,7 @@ From first idea to maintenance. What each version changed for users: [CHANGELOG.
 
 ## Milestones
 
-All work took place on 10 and 11 December 2026.
+Work up to 1.0.1 took place on 10 and 11 December 2026.
 
 | Milestone | Version | Outcome |
 |---|---|---|
@@ -21,6 +21,7 @@ All work took place on 10 and 11 December 2026.
 | **Phase 4:** across products | 1.0.0 | Closed on the owner's real use, without dedicated validation |
 | **macOS compatibility** | **1.0.1** | Shortcuts, Control+click, tests, packaging, instructions. Not run on a Mac. Accepted |
 | **Closure** | | This documentation. Maintenance begins |
+| **Internal store readiness** | **1.0.2** | Related sites off by default; a store ZIP (no `key`, an `author`); store listing and screenshots; permissions justified one by one. Prepared on 17 December 2026 |
 
 ## Bugs worth remembering
 
@@ -66,4 +67,4 @@ All work took place on 10 and 11 December 2026.
 | Known limitations | [README](../README.md#known-limitations) |
 | Deferred | [Decisions](DECISIONS.md#deferred) |
 | Deliberately excluded | [Decisions](DECISIONS.md#deliberately-left-out) |
-| Open | Validation on a real Mac |
+| Open | Automated tests on a real Mac; the details of the owner's manual Mac test |

@@ -37,6 +37,7 @@ What was chosen, why, and against what. Change one only knowingly, and write the
 | **Any allowed site counts** | Only the product's | Simple to explain. Its price, stated openly: an allowed mail site is recorded too |
 | **No `tabs`, `notifications`, `debugger`** | | `webNavigation` and the extension's window suffice; `debugger` shows a warning bar and is far too powerful |
 | **The window opens once per site, after 1.2 s** | At once, or always | Sign-in pages pass through |
+| **Related sites off by default** (since 1.0.2) | On, as before | Without the public suffix list the parent of an address can be far too broad: all of `co.uk`, or every customer on a shared domain. Files of other servers are asked for site by site when saving. Visited tabs still join (owner's choice, unchanged) |
 
 ## Interface
 
@@ -58,12 +59,13 @@ What was chosen, why, and against what. Change one only knowingly, and write the
 | **No build step, framework or library** | Nothing to update, audit or break. What is in Git is what runs |
 | **The `.pxcap` is read in tests by separate code** | A mistake made twice by the same code would not show |
 | **The identity is fixed by the manifest's `key`** | Else an update or moved folder loses recordings |
+| **A store gets its own ZIP, made from the same files** (since 1.0.2) | The store wants `manifest.json` at the top, no `key`, and an `author`. These change in the packaged copy only; the `author` comes from a file outside the repository. The store copy therefore has another identity than the ZIP copy |
 | **The speed limit is not loosened; the measurement is made fair** | Alone, fresh browser, best of three |
 | **History was rewritten once, before the first publication** | To leave out another project's code and private details. Never again |
 
 ## Deliberately left out
 
-Screenshots and video · editing or playback of journeys · adding marks after recording · reordering screens · categories of marks · automatic deletion · accounts, sync, analytics, AI · screens captured all the time · Firefox and Safari · the browsers' stores.
+Screenshots and video · editing or playback of journeys · adding marks after recording · reordering screens · categories of marks · automatic deletion · accounts, sync, analytics, AI · screens captured all the time · Firefox and Safari · the public browser stores (an organization's internal store: since 1.0.2) · loading `.pxcap` files back into the extension.
 
 ## Deferred
 
@@ -71,11 +73,12 @@ Not implemented. Ideas, with no promise.
 
 | | Note |
 |---|---|
-| **Validation on a real Mac** | [Steps](COMPATIBILITY.md#first-validation-on-a-mac) |
-| Related sites of hosts like `example.co.uk` | Asks for all of `co.uk`; needs the public suffix list, or only the host itself |
+| **Automated tests on a real Mac**, and recording the manual test's details | [Steps](COMPATIBILITY.md#completing-the-validation-on-a-mac) |
+| Related sites of hosts like `example.co.uk`, when switched on | Asks for all of `co.uk`; needs the public suffix list. Off by default since 1.0.2 |
 | Frames of other sites | Would need access to each, and joining their screens |
 | More margin for the click delay in Edge | |
 | A reminder after editing a note of a saved recording | |
 | Marks that come back after a page reload | Only if elements can be matched for certain |
 | Google Chrome and Chromium 120 in automated tests | Chrome refuses automated loading |
 | Packaging that runs the unit tests too | Today: `npm run test:unit` apart |
+| An immediate click in a newly opened tab, lost once in ten test runs (1.0.2) | Accepted as a known limitation; [finding](TESTING.md#validation-record) |
