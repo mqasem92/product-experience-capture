@@ -1,7 +1,7 @@
 'use strict';
 // Builds and verifies the release ZIPs.   npm run package -- [--browser msedge|<path>]… [--private <file>] [--store <file>] [--no-tests]
 //
-// From the one extension/ folder: …-chromium.zip and …-firefox.zip, which differ only in their manifest. Only the folders
+// From the one extension/ folder: …-chromium.zip, …-firefox.zip and …-safari.zip, which differ only in their manifest. Only the folders
 // listed here go in. Each ZIP is scanned for private data, extracted and compared; the browser tests run on what was
 // extracted from the Chromium ZIP: in Chromium, and in each --browser. The ZIPs take their names only when all of that passed.
 // --store <file>: the ZIP for a browser store (…-store.zip): manifest.json at the top, no text files, and in its manifest no
@@ -22,20 +22,24 @@ const files = (dir, base = '') => fs.readdirSync(path.join(dir, base), { withFil
   const author = st < 0 ? null : (fs.readFileSync(args[st + 1], 'utf8').split(/\r?\n/).map(x => x.trim()).find(Boolean) || '');
   if (author !== null && !/^[^\s@"\\]+@[^\s@"\\]+\.[a-z]{2,}$/i.test(author)) fail('the --store file must hold one e-mail address');
   if (author && /@example\.(com|org|net)$/i.test(author)) console.warn('PLACEHOLDER author ' + author + ': build only, not for submission');
-  // One manifest serves development in both browser families. Each package keeps only what its browser reads: Chromium its
-  // service worker and `key` (its identity), Firefox its background script and gecko id (its identity)
+  // One manifest serves development in every browser. Each package keeps only what its browser reads: Chromium its service
+  // worker and `key` (its identity), Firefox its background script and gecko id (its identity), Safari its background script
+  // and minimum version (Safari gives a temporary extension its identity itself)
   const read = f => /\.txt$/.test(f) ? Buffer.from(fs.readFileSync(f, 'utf8').replace(/\r?\n/g, '\r\n')) : fs.readFileSync(f);
   const source = JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8')), json = m => Buffer.from(JSON.stringify(m, null, 2) + '\n');
   const forChromium = ({ browser_specific_settings, ...m }) => ({ ...m, background: { service_worker: m.background.service_worker, type: m.background.type } });
-  const forFirefox = ({ key, minimum_chrome_version, ...m }) => ({ ...m, background: { scripts: m.background.scripts, type: m.background.type } });
-  // The Chromium ZIP has a top folder to select with Load unpacked; Firefox can load its ZIP, or the folder it is extracted to,
-  // only with manifest.json at the top. A store ZIP has no top folder and no text files, and its manifest gives the store what it asks for
+  const forFirefox = ({ key, minimum_chrome_version, ...m }) => ({ ...m, background: { scripts: m.background.scripts, type: m.background.type }, browser_specific_settings: { gecko: m.browser_specific_settings.gecko } });
+  const forSafari = ({ key, minimum_chrome_version, ...m }) => ({ ...m, background: { scripts: m.background.scripts, type: m.background.type }, browser_specific_settings: { safari: m.browser_specific_settings.safari } });
+  // The Chromium ZIP has a top folder to select with Load unpacked; Firefox and Safari load their ZIP, or the folder it is
+  // extracted to, only with manifest.json at the top. A store ZIP has no top folder and no text files, and its manifest gives the store what it asks for
   const packages = author !== null ? [{ suffix: 'store', top: '', texts: false, tests: true, manifest: (({ key, ...m }) => ({ ...m, author: { email: author } }))(forChromium(source)) }]
-    : [{ suffix: 'chromium', top: NAME + '/', texts: true, tests: true, manifest: forChromium(source) }, { suffix: 'firefox', top: '', texts: true, tests: false, manifest: forFirefox(source) }];
+    : [{ suffix: 'chromium', top: NAME + '/', texts: true, tests: true, manifest: forChromium(source) }, { suffix: 'firefox', top: '', texts: true, tests: false, manifest: forFirefox(source) },
+      { suffix: 'safari', top: '', texts: true, tests: false, manifest: forSafari(source) }];
   for (const p of packages) {
     const m = p.manifest, gecko = m.browser_specific_settings && m.browser_specific_settings.gecko;
     if (p.suffix === 'chromium' && (m.key !== source.key || gecko || m.background.scripts)) fail('the Chromium manifest must keep `key` and lose what only Firefox reads');
-    if (p.suffix === 'firefox' && (m.key || m.minimum_chrome_version || m.background.service_worker || !gecko || gecko.id !== source.browser_specific_settings.gecko.id)) fail('the Firefox manifest must keep its gecko id and lose what only Chromium reads');
+    if (p.suffix === 'safari' && (m.key || m.minimum_chrome_version || m.background.service_worker || gecko || !m.background.scripts || !m.browser_specific_settings.safari)) fail('the Safari manifest must keep its background script and minimum version, and lose what only Chromium and Firefox read');
+    if (p.suffix === 'firefox' && (m.key || m.minimum_chrome_version || m.background.service_worker || m.browser_specific_settings.safari || !gecko || gecko.id !== source.browser_specific_settings.gecko.id)) fail('the Firefox manifest must keep its gecko id and lose what only Chromium reads');
     p.all = [...list.map(f => [p.top + f, f === 'manifest.json' ? json(m) : read(path.join(EXT, f))]), ...(p.texts ? ['INSTALL.txt', 'CHANGELOG.txt', 'NOTICE.txt'].map(f => [p.top + f, read(path.join(ROOT, 'release-files', f))]) : [])];
   }
   // private data: this computer's user, the author's name and address, any e-mail address or user folder, and --private words
@@ -55,7 +59,7 @@ const files = (dir, base = '') => fs.readdirSync(path.join(dir, base), { withFil
     const got = files(p.dir); if (got.join() !== p.all.map(([f]) => f).sort().join()) fail('the ' + p.suffix + ' ZIP does not hold what it should');
     for (const [f, b] of p.all) if (!fs.readFileSync(path.join(p.dir, f)).equals(b)) fail(p.suffix + ' ' + f + ' changed in the ZIP');
   }
-  // Playwright loads extensions only in Chromium: the Firefox package is tested by hand (docs/COMPATIBILITY.md#firefox)
+  // Playwright loads extensions only in Chromium: the Firefox and Safari packages are tested by hand (docs/COMPATIBILITY.md)
   for (const p of packages) if (!p.tests) console.log(p.suffix + ': no automated browser tests; test it by hand');
   for (const p of packages.filter(p => p.tests)) if (!args.includes('--no-tests')) for (const b of ['chromium', ...browsers]) {
     const author_ = p.suffix === 'store' ? author : null, extracted = path.join(p.dir, p.top);

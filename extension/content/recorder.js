@@ -18,7 +18,9 @@
   // The two agree through a synchronous event whose name the page cannot know (the extension's address differs per profile).
   const SIGNAL = 'pxc-' + chrome.runtime.getURL('').split('/')[2];
   let sameTop = false; try { sameTop = window !== window.top && !top && !!window.top.document; } catch { /* another site */ }
-  const apart = globalThis !== window;       // Firefox; in Chromium a content script's global is the window itself
+  // Firefox: a content script's global is not the window. Wherever a same-origin frame cannot reach the top page's PXC (Firefox,
+  // possibly Safari), the frame asks the top page to adopt it, and the top page then also adopts frames on each start
+  let adopting = globalThis !== window;
   let delegated = false;                     // this frame's events are handled by the top page's recorder
   const frames = new Set(), seenDocs = new WeakSet();     // top page: the same-origin frames it listens in
   // Encoding and sending a snapshot waits until the page has had the event; order is kept, and a page that leaves sends at once.
@@ -257,7 +259,7 @@
     reset();
     active = true;
     if (!delegated) listen(window, true);
-    if (apart && window === window.top) adopt(document);
+    if (adopting && window === window.top) adopt(document);
     for (const w of frames) if (w.closed) frames.delete(w); else listen(w, true);
     if (opt.initial) initial();
   }
@@ -274,8 +276,8 @@
     else if (m.t === 'stop') { stop(); reply(true); }
     else if (m.t === 'state' && window === window.top) { if (!active) { reply(null); return; } (m.now ? Promise.resolve(undefined) : settle()).then(s => { const snap = take(m.kind); snap.done = true; send({ t: 'confirm', id: snap.id, kind: m.kind, settle: s }).then(() => reply({ done: true })); }); return true; }
   });
-  if (apart && window === window.top) window.addEventListener(SIGNAL, e => { e.stopImmediatePropagation(); adopt(document); }, true);
-  if (apart && sameTop) {
+  if (window === window.top) window.addEventListener(SIGNAL, e => { e.stopImmediatePropagation(); adopting = true; adopt(document); }, true);
+  if (sameTop) {
     window.addEventListener(SIGNAL, e => { e.stopImmediatePropagation(); if (!delegated) { delegated = true; listen(window, false); } }, true);
     try { window.top.dispatchEvent(new CustomEvent(SIGNAL)); } catch { /* the top page has gone */ }
   }

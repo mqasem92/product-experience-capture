@@ -34,7 +34,7 @@ The same rule is in [CLAUDE.md](../CLAUDE.md), so that Claude Code sessions foll
 | A permission, or what is saved or masked | [Security](SECURITY.md) |
 | Speed or memory | [Performance](PERFORMANCE.md) |
 | A test added or removed | [Testing](TESTING.md) |
-| A system or browser | [Windows, macOS and Firefox](COMPATIBILITY.md) |
+| A system or browser | [Windows, macOS, Firefox and Safari](COMPATIBILITY.md) |
 | A choice between real alternatives | [Decisions](DECISIONS.md) |
 | A limit found or lifted | [README](../README.md#known-limitations) |
 | What the interface looks like or says, or what it does in a store's words | [Store listing](../store-listing/LISTING.md); its screenshots made again (`node scripts/store-screenshots.js`) |
@@ -52,7 +52,7 @@ npx playwright install chromium    # the browser the tests use
 npm run test:unit                  # seconds: is everything in place?
 ```
 
-**Load the extension:** `chrome://extensions`, Developer mode, **Load unpacked**, select the folder `extension`. In Firefox: `about:debugging#/runtime/this-firefox`, **Load Temporary Add-on…**, select `extension/manifest.json`; **Reload** there after a change. Its background script: **Inspect** on the same page.
+**Load the extension:** `chrome://extensions`, Developer mode, **Load unpacked**, select the folder `extension`. In Firefox: `about:debugging#/runtime/this-firefox`, **Load Temporary Add-on…**, select `extension/manifest.json`; **Reload** there after a change. Its background script: **Inspect** on the same page. In Safari on a Mac: **Settings > Developer > Add Temporary Extension…**, select the folder `extension`; **Reload** in **Settings > Extensions** after a change; its background script: in the **Develop** menu.
 
 > The development copy has the same identity as the released one. Load only one of them per browser profile. A separate profile keeps your own recordings out of it.
 

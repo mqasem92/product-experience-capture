@@ -1,4 +1,4 @@
-# Windows and macOS
+# Windows, macOS, Firefox and Safari
 
 The same ZIP and the same source run on both. Nothing is compiled.
 
@@ -64,6 +64,39 @@ The folder `extension` loads in Firefox 153 or later (`strict_min_version`), and
 | The release's `-firefox` ZIP: loads with Firefox refusing any manifest that warns; a newer copy loaded over it keeps the recordings | Run (the shared manifest is refused that way: `key`) |
 | A real product, from the folder `extension` | **By hand, by the owner: worked** (2026-12-19) |
 | macOS | **Open** |
+
+## Safari
+
+Since 1.2.0. **The owner tested by hand by the owner on a MacBook, successfully (reported 2026-12-19)**; which Safari and macOS versions, and which steps the test covered, were not recorded. Nothing was run in Safari by script: no automation loads extensions there. The rest of this section is read from Apple's documentation and MDN's compatibility data.
+
+The release's `-safari` ZIP (and the folder `extension`) loads in Safari 26 or later on macOS (`browser_specific_settings.safari`), through **Settings > Developer > Add Temporary Extension…**, as a folder or a ZIP with `manifest.json` at the top. No Xcode project, no Apple developer account. The release's `-chromium` ZIP has a top folder and no `scripts`, so it is not the one for Safari.
+
+| | Safari, as read | What the extension does |
+|---|---|---|
+| Background | Uses `background.scripts` when both it and `service_worker` are named; module scripts since 16.4 | The same `worker.js` as an event page, as in Firefox |
+| Identity | Not documented for temporary extensions. `key` and `gecko.id` mean nothing to Safari, which ignores unknown keys | Nothing to set |
+| `webNavigation.onCreatedNavigationTarget` | **Not supported** | Was called unguarded when the background started, which stopped it: the likely reason the extension did not load. Now skipped; a tab a recorded page opens joins as any other tab does, so in **Ask before including tabs** it waits for **Record this tab too** |
+| Closed shadow roots | `chrome.dom.openOrClosedShadowRoot` since Safari 26 | The Chromium path; hence the minimum of 26 |
+| Same-origin frames | Whether a frame's script reaches the top page's is not documented | Either way: if it cannot, the Firefox way is used ([how](ARCHITECTURE.md#frames-in-firefox)) |
+| Badge colour | `setBadgeBackgroundColor` has no effect | The text still tells the state (`REC`, `II`, `!`, `…`); the green flash and colours are missing |
+| Changing shortcuts | No `openShortcutSettings`; before Safari 26 not changeable | **Change** is not shown; the text points to the browser's settings |
+| `MacCtrl` in shortcuts | Not listed for Safari | **Open**: the shortcuts may be different or missing |
+| Site access | Per site, asked from the toolbar: once, for a day, or always | The same requests as in Chromium; how Safari's "for a day" interacts with a recording is **open** |
+| Storage | IndexedDB; `unlimitedStorage` honoured since 16. One report of writes failing near 1.5 GB | Unchanged |
+| Saving a file | Link with `download`, from the Recordings page | Unchanged; **open** |
+| Browser in a package | | `Safari 26`, from the user agent |
+
+**Temporary means removed.** Apple: "Safari removes temporary extensions after 24 hours or when you quit Safari", and "Allow unsigned extensions" resets on quit. **Whether the recordings come back when the extension is added again is not documented.** If Safari gives each new load another identity, they would not. This is the first thing to test on a Mac; until it is known, save each recording as a file before quitting Safari. Should they be lost, keeping them needs the extension installed for good, which in Safari means an app built with Xcode: to be decided by the owner.
+
+**Firefox, for comparison** (run 2026-12-19, Firefox 162, the extension's identity not pinned): a finished recording was still there after Firefox was closed and the add-on loaded again, with default settings, with *Delete cookies and site data when Firefox is closed*, and with history cleared on closing. Under *Never remember history* every window is private, and the add-on does not run unless allowed there. **Remove** in `about:debugging` deletes the recordings. A loss the owner saw after a restart was not reproduced; its circumstances are not known.
+
+| On a Mac | |
+|---|---|
+| Loads and records on a real product | **By hand, by the owner: worked** (from the folder `extension` of the branch, as a ZIP with `manifest.json` at the top) |
+| Shortcuts, closed shadow DOM, frames, files of other sites, preview, saving a file | Part of the owner's test as far as it used them; not recorded one by one |
+| **Recordings after Safari quits and the extension is added again** | **Open**: not reported |
+| The `-safari` ZIP of the release itself | Its manifest checked by the packaging; not loaded in Safari (its code files are those tested) |
+| Click delay | Open |
 
 ## Differences
 

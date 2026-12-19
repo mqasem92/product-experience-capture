@@ -23,6 +23,7 @@ Work up to 1.0.1 took place on 10 and 11 December 2026.
 | **Closure** | | This documentation. Maintenance begins |
 | **Internal store readiness** | **1.0.2** | Repository made public, so the ZIP can be downloaded without access. Related sites off by default; a store ZIP (no `key`, an `author`); store listing and screenshots; permissions justified one by one. Prepared on 17 December 2026 |
 | **Firefox support** | **1.1.0** | The same folder in Firefox 153+, as a temporary add-on: closed shadow roots, same-origin frames, browser name. One shared manifest; a ZIP per browser family. Tested by hand by the owner on a real product. 19 December 2026 |
+| **Safari support** | **1.2.0** | The same folder in Safari 26+ on macOS, as a temporary extension: the one call Safari lacks made optional, frames handled whichever way Safari isolates them, browser name. A third ZIP. Tested by hand by the owner on a MacBook. 19 December 2026 |
 
 ## Bugs worth remembering
 

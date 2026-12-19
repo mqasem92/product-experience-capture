@@ -1,9 +1,11 @@
 PRODUCT EXPERIENCE CAPTURE: INSTALL AND UPGRADE
 
 Works in Google Chrome, Microsoft Edge, Brave and other Chromium browsers (version 121 or later),
-and in Firefox (153 or later), on Windows and Mac. Two ZIPs, made from the same files:
+in Firefox (153 or later), on Windows and Mac, and in Safari (26 or later) on a Mac.
+Three ZIPs, made from the same files:
       product-experience-capture-<version>-chromium.zip   Chrome, Edge, Brave
       product-experience-capture-<version>-firefox.zip    Firefox
+      product-experience-capture-<version>-safari.zip     Safari
 On a Mac it has been tested by hand; the automated tests run on Windows, in Chromium browsers.
 
 INSTALL IN CHROME, EDGE OR BRAVE (the -chromium ZIP)
@@ -28,6 +30,16 @@ INSTALL IN FIREFOX (the -firefox ZIP; for local use)
 Firefox removes a temporary add-on when it closes: load it again after each start of Firefox.
 Your recordings and settings are kept. "Remove" deletes them: save what you need as files first.
 The add-on is not signed by Mozilla, so Firefox does not keep it installed.
+
+INSTALL IN SAFARI (the -safari ZIP; Mac, for local use)
+1. Extract the ZIP to a folder that will stay where it is.
+2. Safari > Settings > Advanced: turn on "Show features for web developers".
+3. Settings > Developer: choose "Add Temporary Extension...", allow unsigned extensions when
+   asked, and select that folder (the one that contains manifest.json).
+4. Settings > Extensions: turn the extension on, and allow it on the sites you record.
+Safari removes a temporary extension when it quits, and after 24 hours: add it again then.
+Save each recording as a file before you quit Safari: whether recordings are kept when the
+extension is added again has not been established.
 
 RECORD
 1. Open the product, click the extension, choose "Start recording".
@@ -63,6 +75,9 @@ Chrome, Edge, Brave:
 Firefox:
 1. Stop any recording.
 2. Extract the new -firefox ZIP, and load its manifest.json with "Load Temporary Add-on...".
+Safari:
+1. Stop any recording, and save the recordings you need as files.
+2. Extract the new -safari ZIP, and add it with "Add Temporary Extension...".
 Do not choose "Remove": that deletes the recordings stored in the browser.
 
 FROM VERSION 0.2.0

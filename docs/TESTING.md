@@ -83,7 +83,7 @@ Several files at once: add `--test-concurrency=1`. Browsers side by side disturb
 
 ## What only a person can test
 
-**Firefox** is not part of the automated tests: Playwright loads extensions only in Chromium. What was run there, and what is left to a person: [Firefox](COMPATIBILITY.md#firefox).
+**Firefox** is not part of the automated tests: Playwright loads extensions only in Chromium. What was run there, and what is left to a person: [Firefox](COMPATIBILITY.md#firefox). **Safari** is not part of the automated tests either: no automation loads extensions there. It was tested by hand by the owner on a Mac ([Safari](COMPATIBILITY.md#safari)).
 
 Google Chrome, permission questions, real shortcuts, the look of real products, sign-in with company accounts, incognito, and [a real Mac](COMPATIBILITY.md#completing-the-validation-on-a-mac).
 

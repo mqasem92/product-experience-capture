@@ -131,7 +131,7 @@ The running session is one object in `chrome.storage.session`:
 | `told` | Sites the user was asked about |
 | `stopping` | Stop was chosen |
 
-In Firefox the same `worker.js` runs as a background script, not a service worker; Firefox stops it when idle, too.
+In Firefox, and in Safari (which prefers `scripts` when both are named), the same `worker.js` runs as a background script, not a service worker; both stop it when idle, too.
 
 **The worker can be stopped by the browser at any time.** So every event is stored before it is acknowledged, the session is changed one edit at a time (`edit`), events are handled in the order received (`queue`), and files not yet collected are taken up again (`recover`). A message that gets no answer is sent once more; saving twice is harmless.
 
@@ -144,7 +144,7 @@ In Firefox the same `worker.js` runs as a background script, not a service worke
 | Elements | Each gets an id that is the same in every snapshot of one page load |
 | Form values | As they are now; secrets masked ([Security](SECURITY.md#what-is-saved-and-what-never-is)) |
 | Scrolling | Positions of scrolled elements (`data-pxc-scroll`) |
-| Shadow DOM | Open and closed roots (`chrome.dom.openOrClosedShadowRoot`; in Firefox `el.openOrClosedShadowRoot`), with adopted stylesheets |
+| Shadow DOM | Open and closed roots (`chrome.dom.openOrClosedShadowRoot`, also in Safari 26; in Firefox `el.openOrClosedShadowRoot`), with adopted stylesheets |
 | Styles | The authored text; the live rules where a script added some (CSS-in-JS) |
 | Canvas, `blob:` images | Their pixels; noted as a limit where the browser refuses |
 | Frames, same site | Their document, inside the tree; an action in one is captured with the whole page ([in Firefox](#frames-in-firefox)). Other sites: noted as a limit |
@@ -188,7 +188,7 @@ Stored **visits** are raw; `journey()` decides what the recording shows. It only
 
 ### Frames in Firefox
 
-In Chromium a same-origin frame's recorder reaches the top page's `PXC` and takes its snapshot: the whole page, with one set of element ids. Firefox keeps the content scripts of each frame apart, so there (`globalThis !== window`) the top page's recorder listens in the frame itself. When a frame's recorder starts, it dispatches an event on the top window whose name holds the extension's address (random per profile, unknown to the page); the top page's recorder then listens in every same-origin frame not handled yet (`adopt`) and answers each frame with the same event, after which the frame's recorder stands down. The top page also does this when it starts, for frames whose scripts came first. Its listeners are in place before the frame's own scripts run. Frames of other sites keep their own recorder, as in Chromium.
+In Chromium a same-origin frame's recorder reaches the top page's `PXC` and takes its snapshot: the whole page, with one set of element ids. Firefox keeps the content scripts of each frame apart, so there (`globalThis !== window`) the top page's recorder listens in the frame itself. Wherever else a same-origin frame cannot reach the top page's `PXC` (Safari is not documented either way), the frame asks for the same, and the top page then adopts frames on every start. When a frame's recorder starts, it dispatches an event on the top window whose name holds the extension's address (random per profile, unknown to the page); the top page's recorder then listens in every same-origin frame not handled yet (`adopt`) and answers each frame with the same event, after which the frame's recorder stands down. The top page also does this when it starts, for frames whose scripts came first. Its listeners are in place before the frame's own scripts run. Frames of other sites keep their own recorder, as in Chromium.
 
 ## Tabs
 

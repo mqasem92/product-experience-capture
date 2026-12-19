@@ -1,5 +1,13 @@
 CHANGES
 
+1.2.0
+- Safari 26 or later on a Mac, from its own ZIP, as a temporary extension for local use: add it
+  again after each start of Safari, and at least once a day. Save your recordings as files before
+  you quit Safari.
+- Three ZIPs, for Chromium browsers, Firefox and Safari, made from the same files. Installed from
+  the Chromium or Firefox ZIP, it is the same extension as before: your recordings stay.
+- Saved files name Safari as the browser. The .pxcap format is unchanged.
+
 1.1.0
 - Firefox 153 or later, from its own ZIP, as a temporary add-on for local use: load it again
   after each start of Firefox. Recordings and settings are kept; Remove deletes them.

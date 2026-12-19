@@ -17,8 +17,8 @@ Product Experience Capture records what you do in a web product, screen by scree
 
 ## Install, update, remove
 
-Works in Google Chrome, Microsoft Edge, Brave and other Chromium browsers, version 121 or later, and in Firefox 153 or later, on Windows and macOS. Not in Safari.
-What was tested where: [Windows and macOS](COMPATIBILITY.md), [Firefox](COMPATIBILITY.md#firefox).
+Works in Google Chrome, Microsoft Edge, Brave and other Chromium browsers, version 121 or later, and in Firefox 153 or later, on Windows and macOS. and in Safari 26 or later on macOS.
+What was tested where: [Windows and macOS](COMPATIBILITY.md), [Firefox](COMPATIBILITY.md#firefox), [Safari](COMPATIBILITY.md#safari).
 
 ### Install from your organization's store
 
@@ -52,6 +52,17 @@ Firefox removes a temporary add-on when it closes. **Load it again after each st
 
 Site access: Firefox asks on **Start recording**, as Chromium does. Sites you allowed are also listed in `about:addons` → the extension → **Permissions**.
 
+### Install in Safari
+
+On a Mac, for local use, as a temporary extension; no Xcode, no Apple developer account.
+
+1. In Safari, choose **Safari > Settings > Advanced** and turn on **Show features for web developers**.
+2. In **Settings > Developer**, choose **Add Temporary Extension…**. Allow unsigned extensions when asked.
+3. Select the folder extracted from `product-experience-capture-<version>-safari.zip` (the one that contains `manifest.json`), or that ZIP itself. Developers can use the folder `extension` of the repository.
+4. In **Settings > Extensions**, turn the extension on, and allow it on the sites you record.
+
+**Safari removes a temporary extension when it quits, and after 24 hours**, and "Allow unsigned extensions" resets when Safari quits: add it again each time. **Whether its recordings come back when it is added again has not been established** ([Safari](COMPATIBILITY.md#safari)): save each recording as a file before you quit Safari.
+
 ### Update
 
 From a store: by itself. From the ZIP: by hand.
@@ -60,7 +71,7 @@ From a store: by itself. From the ZIP: by hand.
 2. Replace the contents of the folder with those of the folder `product-experience-capture` in the new `-chromium` ZIP.
 3. Press **Reload** on the extension, on the extensions page.
 
-In Firefox: stop any recording, extract the new `-firefox` ZIP, and load its `manifest.json` with **Load Temporary Add-on…**.
+In Firefox: stop any recording, extract the new `-firefox` ZIP, and load its `manifest.json` with **Load Temporary Add-on…**. In Safari: stop any recording, save the recordings you need as files, then add the new `-safari` ZIP with **Add Temporary Extension…**.
 
 Your recordings, settings, allowed sites and shortcuts stay. A shortcut default you never changed may move if a new version changes it.
 

@@ -147,8 +147,8 @@ async function front(tabId) {
 }
 // A tab that a page of a recorded tab opened (a link, a pop-up) joins; the click that opened it already leads there, so
 // nothing is left behind. Chrome names every tab's "opener", even that of a new tab the user opens for something else:
-// only the navigation event tells them apart.
-chrome.webNavigation.onCreatedNavigationTarget.addListener(d => { edit(s => s.tabs.includes(d.sourceTabId) ? { ...s, born: [...(s.born || []), d.tabId] } : null); });
+// only the navigation event tells them apart. Safari lacks that event: there such a tab joins as any other tab does.
+chrome.webNavigation.onCreatedNavigationTarget?.addListener(d => { edit(s => s.tabs.includes(d.sourceTabId) ? { ...s, born: [...(s.born || []), d.tabId] } : null); });
 async function join(tab) {
   for (let n = 0; n < 5; n++) { const s = await session(); if (!s || (s.born || []).includes(tab.id)) break; await new Promise(r => setTimeout(r, 80)); }
   return edit(s => { if (s.tabs.includes(tab.id) || !(s.born || []).includes(tab.id) || !inScope(s.scope, tab.url)) return null; return { ...s, tabs: [...s.tabs, tab.id], ...(tab.active ? { current: tab.id } : {}) }; });

@@ -6,7 +6,7 @@ as it was when you acted, what you did, and what you marked as important, and sa
 Screens are kept as page content (HTML, styles, images, fonts), not as video or pictures, so a recording can be turned into
 something else later. Recordings stay on your computer; the only requests the extension makes are for the files the recorded pages show.
 
-Version 1.1.0, in maintenance. **[All documentation](docs/README.md)**
+Version 1.2.0, in maintenance. **[All documentation](docs/README.md)**
 
 | I want to… | |
 |---|---|
@@ -36,8 +36,9 @@ Version 1.1.0, in maintenance. **[All documentation](docs/README.md)**
 | Google Chrome | Supported. Chrome does not let tests load extensions, so it is checked by hand |
 | Vivaldi, Opera, other Chromium browsers | Expected to work, not tested |
 | Firefox | Its own ZIP, as a temporary add-on, for local use. Tested by hand by the owner and by script; the automated tests run in Chromium only ([details](docs/COMPATIBILITY.md#firefox)) |
+| Safari (macOS) | Its own ZIP, as a temporary extension, for local use. Tested by hand by the owner; not by script ([details](docs/COMPATIBILITY.md#safari)) |
 
-Chromium 121 or later, Firefox 153 or later, on Windows and macOS. Not for Safari.
+Chromium 121 or later, Firefox 153 or later, on Windows and macOS; Safari 26 or later on macOS.
 
 **macOS:** the same ZIP. Tested by hand on a real Mac by the project's owner, successfully; the automated tests have not been run on a Mac ([details](docs/COMPATIBILITY.md)).
 
@@ -55,6 +56,8 @@ Chromium 121 or later, Firefox 153 or later, on Windows and macOS. Not for Safar
 Do not choose **Remove**: that deletes the recordings stored in the browser.
 
 **In Firefox:** download `product-experience-capture-<version>-firefox.zip` and extract it. Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on…** and select `manifest.json` in that folder. Firefox removes a temporary add-on when it closes: load it again after each start ([details](docs/USER-GUIDE.md#install-in-firefox)).
+
+**In Safari** (Mac): download `product-experience-capture-<version>-safari.zip` and extract it. In **Settings > Developer** choose **Add Temporary Extension…** and select that folder. Safari removes it when it quits and after 24 hours: add it again then, and **save your recordings as files before you quit** ([details](docs/USER-GUIDE.md#install-in-safari)).
 
 ## Use
 
@@ -80,6 +83,7 @@ Do not choose **Remove**: that deletes the recordings stored in the browser.
 - **Speed:** the limit is 50 ms added to a click on a very heavy page. Edge is at the limit, and a busy computer exceeds it in every browser ([measurements](docs/PERFORMANCE.md#deviations)).
 - **Memory:** saving 71 screens takes up to 170 MB for a moment, 213 screens up to 225 MB.
 - **macOS:** tested by hand only; the automated tests have not been run on a Mac.
+- **Firefox and Safari:** temporary installation only, to be repeated after each start of the browser (Safari: also after 24 hours). Not signed, no automatic updates. **In Safari, whether recordings are kept when the extension is added again has not been established:** save them as files before quitting. Safari shows the badge without its colours ([details](docs/COMPATIBILITY.md#safari)).
 - **Company-managed browsers** may not allow extensions outside their store. Installed from the ZIP, there are no automatic updates; from an organization's store, updates come by themselves ([Install](#install)).
 - **The store copy is another extension** to the browser than the one from the ZIP: recordings do not move between them. Save the ones you need as files first.
 

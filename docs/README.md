@@ -1,6 +1,6 @@
 # Documentation
 
-Describes version **1.1.0**. The project is in maintenance: see the [documentation rule](DEVELOPMENT.md#definition-of-done).
+Describes version **1.2.0**. The project is in maintenance: see the [documentation rule](DEVELOPMENT.md#definition-of-done).
 
 ## Use it
 

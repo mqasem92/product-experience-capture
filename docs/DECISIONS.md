@@ -59,6 +59,7 @@ What was chosen, why, and against what. Change one only knowingly, and write the
 | **No build step, framework or library** | Nothing to update, audit or break. What is in Git is what runs |
 | **The `.pxcap` is read in tests by separate code** | A mistake made twice by the same code would not show |
 | **The identity is fixed by the manifest's `key`** | Else an update or moved folder loses recordings |
+| **Safari from the same folder and manifest, as a temporary extension** (owner's decision, 2026-12-19; since 1.2.0) | macOS only, local use; no Xcode project, no signing. Its own ZIP, whose manifest keeps only what Safari reads. `browser_specific_settings.safari` asks for Safari 26, the first with closed shadow roots for extensions. Safari-specific code only where Safari lacks something ([Safari](COMPATIBILITY.md#safari)) |
 | **Firefox from the same folder and manifest, as a temporary add-on** (owner's decision, 2026-12-19) | Local use only (since 1.1.0). One manifest names both backgrounds, so that the same folder loads in both during development; Chromium's minimum rose to 121 for it. The release makes a ZIP for each, whose manifest keeps only what its browser reads, so that neither warns ([Releasing](RELEASING.md#steps)). No second implementation: the few differences are decided in the code where they arise ([Firefox](COMPATIBILITY.md#firefox)). In Firefox the identity is `gecko.id` |
 | **A store gets its own ZIP, made from the same files** (since 1.0.2) | The store wants `manifest.json` at the top, no `key`, and an `author`. These change in the packaged copy only; the `author` comes from a file outside the repository. The store copy therefore has another identity than the ZIP copy |
 | **The speed limit is not loosened; the measurement is made fair** | Alone, fresh browser, best of three |
@@ -66,7 +67,7 @@ What was chosen, why, and against what. Change one only knowingly, and write the
 
 ## Deliberately left out
 
-Screenshots and video · editing or playback of journeys · adding marks after recording · reordering screens · categories of marks · automatic deletion · accounts, sync, analytics, AI · screens captured all the time · Safari · Firefox through Mozilla's signing or store · the public browser stores (an organization's internal store: since 1.0.2) · loading `.pxcap` files back into the extension.
+Screenshots and video · editing or playback of journeys · adding marks after recording · reordering screens · categories of marks · automatic deletion · accounts, sync, analytics, AI · screens captured all the time · Safari through an Xcode app or the App Store · Firefox through Mozilla's signing or store · the public browser stores (an organization's internal store: since 1.0.2) · loading `.pxcap` files back into the extension.
 
 ## Deferred
 
