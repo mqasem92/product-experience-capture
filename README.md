@@ -35,8 +35,9 @@ Version 1.0.2, in maintenance. **[All documentation](docs/README.md)**
 | Microsoft Edge, Brave | Tested automatically for full releases, last 1.0.0 |
 | Google Chrome | Supported. Chrome does not let tests load extensions, so it is checked by hand |
 | Vivaldi, Opera, other Chromium browsers | Expected to work, not tested |
+| Firefox | From the same folder, as a temporary add-on, for local use. Smoke-tested; the automated tests run in Chromium only ([details](docs/COMPATIBILITY.md#firefox)) |
 
-Version 120 or later, on Windows and macOS. Not for Firefox or Safari.
+Chromium 121 or later, Firefox 153 or later, on Windows and macOS. Not for Safari.
 
 **macOS:** the same ZIP. Tested by hand on a real Mac by the project's owner, successfully; the automated tests have not been run on a Mac ([details](docs/COMPATIBILITY.md)).
 
@@ -44,14 +45,16 @@ Version 120 or later, on Windows and macOS. Not for Firefox or Safari.
 
 **From your organization's internal extension store**, where it is published there: install it like any other extension, and it updates by itself. If you used the ZIP before, save the recordings you need as `.pxcap` files first, then remove that copy: the two are separate extensions, with separate recordings and the same shortcuts.
 
-**From the ZIP:**
+**From the ZIP** (Chrome, Edge, Brave):
 
-1. Download `product-experience-capture-<version>.zip` from the repository's Releases, and extract it to a folder that will stay where it is.
+1. Download `product-experience-capture-<version>-chromium.zip` from the repository's Releases, and extract it to a folder that will stay where it is. (Up to 1.0.2 it was `product-experience-capture-<version>.zip`: the same extension.)
 2. Open `chrome://extensions` (`edge://extensions`, `brave://extensions`) and turn on **Developer mode**.
 3. Choose **Load unpacked** and select the folder `product-experience-capture`, the one that contains `manifest.json`.
 
 **Update:** stop any recording, replace the contents of the folder, and press **Reload** on the extensions page.
 Do not choose **Remove**: that deletes the recordings stored in the browser.
+
+**In Firefox:** download `product-experience-capture-<version>-firefox.zip` and extract it. Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on…** and select `manifest.json` in that folder. Firefox removes a temporary add-on when it closes: load it again after each start ([details](docs/USER-GUIDE.md#install-in-firefox)).
 
 ## Use
 

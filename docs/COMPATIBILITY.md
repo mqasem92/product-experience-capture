@@ -30,7 +30,38 @@ Four kinds of evidence, not to be mixed:
 | Apple Silicon and Intel | | Read: Playwright ships Chromium for both · **Open** |
 | Click speed, memory | [Measured](PERFORMANCE.md) | **Open** |
 
-Minimum Chromium is 120 (`minimum_chrome_version`); that version itself was not tested.
+Minimum Chromium is 121 (`minimum_chrome_version`; 120 refuses a manifest that also names Firefox's background script); that version itself was not tested.
+
+## Firefox
+
+The folder `extension` loads in Firefox 153 or later (`strict_min_version`), and so does the release's `-firefox` ZIP, whose manifest leaves out what only Chromium reads. As a temporary add-on, for local use. Not signed by Mozilla, not in its store, no automatic updates. One manifest serves both:
+
+| | Chromium | Firefox |
+|---|---|---|
+| Background | `service_worker` | `scripts`, the same `worker.js` (each browser ignores the other's key) |
+| Identity | `key` | `browser_specific_settings.gecko.id` = `product-experience-capture@local`. **Never change it**: recordings belong to it, as to `key` |
+| Closed shadow roots | `chrome.dom.openOrClosedShadowRoot(el)` | `el.openOrClosedShadowRoot`, a property only extensions see |
+| Same-origin frames | The frame's recorder uses the top page's snapshot | Frames cannot reach the top page's scripts: the top page's recorder listens in the frame ([how](ARCHITECTURE.md#frames-in-firefox)) |
+| Browser in a package | `Microsoft Edge 158` | `Firefox 153` |
+| Changing shortcuts | `chrome://extensions/shortcuts` | `commands.openShortcutSettings()` |
+
+**How we know** (2026-12-19, Firefox 162 on Windows 11, headless, driven through WebDriver BiDi by a script outside the repository; the extension's own code, with site access granted in a test copy as `tests/lib.js` does):
+
+| | |
+|---|---|
+| Loads as a temporary add-on; recording, actions, typing, password masked, stopping, package read by `tests/pxcap.js` with browser `Firefox 162` | Run |
+| Closed shadow root captured | Run: missing before the fix, present after |
+| Clicks and typing in same-origin frames, also a frame added during the recording: one action each, the whole page as the screen | Run: before the fix, the screen held the frame alone; then each click was recorded twice, until the order of loading was handled |
+| Frame of another site: noted as a limit, clicks in it recorded | Run |
+| Files: a stylesheet, font and image of another site; an image that needs the user's cookie | Run: all saved |
+| Toolbar shown, never captured; a focus marker saved; shortcuts registered; badge | Run |
+| The page sees nothing of the extension (no `PXC`, no messages) | Run |
+| The background stopped while idle during a recording, then woken by the page | Run: session and actions kept |
+| Firefox closed and the add-on loaded again: the same identity, recordings and settings kept | Run |
+| Firefox closed during a recording: shown as interrupted afterwards, and continued | Run |
+| Click delay | Run on small test pages only (35 ms at most); **not measured on a heavy page** |
+| Permission questions, the window opening by itself on a site not allowed, real shortcuts, popup, Recordings page, preview, saving a file, a real product | **Open**: by hand ([how](USER-GUIDE.md#install-in-firefox)) |
+| macOS | **Open** |
 
 ## Differences
 

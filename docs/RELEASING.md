@@ -2,7 +2,7 @@
 
 A release is a ZIP attached to a GitHub Release of the public repository: anyone can download it. Only the owner decides to release.
 
-**Everything pushed is public.** Only the standard ZIP is attached to a release. A store's ZIP, its `author` address and an organization's submission documents never go into the repository or a release.
+**Everything pushed is public.** Only the two standard ZIPs, `-chromium` and `-firefox`, are attached to a release. A store's ZIP, its `author` address and an organization's submission documents never go into the repository or a release.
 
 ## Version numbers
 
@@ -55,15 +55,17 @@ What `scripts/release.js` does:
 1. Versions equal? Changelog entry there?
 2. Only allowed kinds of files in `extension/`? (macOS's `.DS_Store` and `._*` are left out.)
 3. Private data: e-mail addresses, Windows and macOS user folders, the author's name, and each line of the `--private` file (a list of words, kept **outside** the repository).
-4. Builds the ZIP, named `….unverified.zip`; extracts it; compares.
-5. Unless `--no-tests`: the browser tests on what was extracted, in Chromium and each `--browser`; then the click delay alone, up to three times.
-6. Only then, the ZIP gets its name, in `release/`.
+4. Builds two ZIPs from the same files, named `….unverified.zip`; extracts each; compares. They differ only in `manifest.json`, which keeps what its browser reads:
+   - `-chromium.zip`: `key` (the identity), the service worker, `minimum_chrome_version`; without `browser_specific_settings` and `background.scripts`. A top folder `product-experience-capture/` for **Load unpacked**.
+   - `-firefox.zip`: `browser_specific_settings.gecko.id` (the identity), `background.scripts`; without `key`, `minimum_chrome_version` and `background.service_worker`. No top folder: Firefox loads `manifest.json` at the top, or the ZIP itself.
+5. Unless `--no-tests`: the browser tests on what was extracted from the Chromium ZIP, in Chromium and each `--browser`; then the click delay alone, up to three times. The Firefox ZIP is not tested automatically (Playwright loads extensions only in Chromium): test it by hand, as in [Firefox](COMPATIBILITY.md#firefox).
+6. Only then, the ZIPs get their names, in `release/`.
 
 `NOT RELEASED: …` says what failed. Close other programs and repeat if it was the click delay.
 
 ### 3. Check by hand
 
-Update an installed copy: are recordings and settings still there? Record, save, look at the preview, in Google Chrome. See [what only a person can test](TESTING.md#what-only-a-person-can-test).
+Update an installed copy: are recordings and settings still there? Record, save, look at the preview, in Google Chrome, and in Firefox from the Firefox ZIP. See [what only a person can test](TESTING.md#what-only-a-person-can-test).
 
 ### 4. Review
 
@@ -76,7 +78,7 @@ Update an installed copy: are recordings and settings still there? Record, save,
 git push origin main
 git tag -a v<x.y.z> -m "Product Experience Capture <x.y.z>"
 git push origin v<x.y.z>
-gh release create v<x.y.z> release/product-experience-capture-<x.y.z>.zip --title "Product Experience Capture <x.y.z>" --notes-file <notes> --verify-tag --latest
+gh release create v<x.y.z> release/product-experience-capture-<x.y.z>-chromium.zip release/product-experience-capture-<x.y.z>-firefox.zip --title "Product Experience Capture <x.y.z>" --notes-file <notes> --verify-tag --latest
 ```
 
 The notes say, in plain words: what changed, how to install and update, **what was and was not tested**, known deviations. Link with full addresses: relative links do not work in release notes. Existing notes link to the README's *Known limitations*: keep that heading.

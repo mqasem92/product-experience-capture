@@ -1,9 +1,12 @@
 PRODUCT EXPERIENCE CAPTURE: INSTALL AND UPGRADE
 
-Works in Google Chrome, Microsoft Edge, Brave and other Chromium browsers (version 120 or later),
-on Windows and Mac. On a Mac it has been tested by hand; the automated tests run on Windows.
+Works in Google Chrome, Microsoft Edge, Brave and other Chromium browsers (version 121 or later),
+and in Firefox (153 or later), on Windows and Mac. Two ZIPs, made from the same files:
+      product-experience-capture-<version>-chromium.zip   Chrome, Edge, Brave
+      product-experience-capture-<version>-firefox.zip    Firefox
+On a Mac it has been tested by hand; the automated tests run on Windows, in Chromium browsers.
 
-INSTALL
+INSTALL IN CHROME, EDGE OR BRAVE (the -chromium ZIP)
 1. Extract the ZIP to a folder that will stay where it is, for example in your Documents.
       Windows  right-click the ZIP, "Extract All"
       Mac      double-click the ZIP (Safari may have extracted it already)
@@ -16,6 +19,15 @@ INSTALL
 4. Choose "Load unpacked" and select the folder "product-experience-capture"
    (the one that contains manifest.json).
 5. Pin the extension: the puzzle icon in the browser's toolbar, then the pin.
+
+INSTALL IN FIREFOX (the -firefox ZIP; for local use)
+1. Extract the ZIP to a folder that will stay where it is.
+2. Open about:debugging#/runtime/this-firefox and choose "Load Temporary Add-on...".
+3. Select manifest.json in that folder (or the ZIP file itself).
+4. Pin the extension: the puzzle icon in the toolbar, then the gear, "Pin to Toolbar".
+Firefox removes a temporary add-on when it closes: load it again after each start of Firefox.
+Your recordings and settings are kept. "Remove" deletes them: save what you need as files first.
+The add-on is not signed by Mozilla, so Firefox does not keep it installed.
 
 RECORD
 1. Open the product, click the extension, choose "Start recording".
@@ -42,9 +54,15 @@ data shown on the screens: share the file only with people who may see it. Passw
 fields are masked when they are recognized; that is best effort, so review a recording first.
 
 UPGRADE (your recordings stay)
+Chrome, Edge, Brave:
 1. Stop any recording.
-2. Replace the contents of the folder with those of the new ZIP.
+2. Replace the contents of the folder with those of the folder "product-experience-capture"
+   in the new -chromium ZIP. Up to 1.0.2 the ZIP was product-experience-capture-<version>.zip:
+   the -chromium ZIP is its successor, the same extension.
 3. On the extensions page, press "Reload" on the extension.
+Firefox:
+1. Stop any recording.
+2. Extract the new -firefox ZIP, and load its manifest.json with "Load Temporary Add-on...".
 Do not choose "Remove": that deletes the recordings stored in the browser.
 
 FROM VERSION 0.2.0

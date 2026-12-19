@@ -17,8 +17,8 @@ export async function keysOf(gz) {
   const out = new Set(), reader = gz.stream().pipeThrough(new DecompressionStream('gzip')).pipeThrough(new TextDecoderStream()).getReader();
   for (let rest = ''; ;) { const { value, done } = await reader.read(); if (done) return out; const text = rest + value; for (const k of keysIn(text)) out.add(k); rest = text.slice(-120); }
 }
-// e.g. "Microsoft Edge 158"; a plain Chromium names only itself
-function browserName() { const l = (navigator.userAgentData && navigator.userAgentData.brands || []).filter(b => !/not.?a.?brand/i.test(b.brand.replace(/[^a-z]/gi, ''))), b = l.find(x => x.brand !== 'Chromium') || l[0]; return b ? b.brand + ' ' + b.version : 'Chromium ' + (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1]; }
+// e.g. "Microsoft Edge 158"; a plain Chromium names only itself; Firefox tells no brands: "Firefox 153"
+function browserName() { const l = (navigator.userAgentData && navigator.userAgentData.brands || []).filter(b => !/not.?a.?brand/i.test(b.brand.replace(/[^a-z]/gi, ''))), b = l.find(x => x.brand !== 'Chromium') || l[0], f = navigator.userAgent.match(/Firefox\/(\d+)/); return b ? b.brand + ' ' + b.version : f ? 'Firefox ' + f[1] : 'Chromium ' + (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1]; }
 const json = x => new TextEncoder().encode(JSON.stringify(x));
 
 export const lacking = rec => build(rec, true);

@@ -13,6 +13,14 @@
   const S = PXC.serializer, MAC = /^Mac/.test(navigator.platform);
   let top; try { top = window.top.PXC && window.top.PXC.serializer ? window.top : null; } catch { top = null; }   // same-origin frames share the top page's snapshot
   const serializer = () => (top && top !== window && top.PXC.serializer) || S;
+  // Firefox keeps the content scripts of each frame apart: a same-origin frame cannot reach the top page's PXC. There the top
+  // page's recorder listens in the frame itself, so that its screens show the whole page, with the same element ids, as above.
+  // The two agree through a synchronous event whose name the page cannot know (the extension's address differs per profile).
+  const SIGNAL = 'pxc-' + chrome.runtime.getURL('').split('/')[2];
+  let sameTop = false; try { sameTop = window !== window.top && !top && !!window.top.document; } catch { /* another site */ }
+  const apart = globalThis !== window;       // Firefox; in Chromium a content script's global is the window itself
+  let delegated = false;                     // this frame's events are handled by the top page's recorder
+  const frames = new Set(), seenDocs = new WeakSet();     // top page: the same-origin frames it listens in
   // Encoding and sending a snapshot waits until the page has had the event; order is kept, and a page that leaves sends at once.
   // The worker may have been stopped: sending wakes it up, and a message it did not answer is sent once more (saving twice is harmless).
   async function post(m, again = true) {
@@ -31,6 +39,19 @@
   let loaded = [];
   const note = e => { const u = e.name.split('#')[0]; if (/^https?:/.test(u)) loaded.push([S.hash(u), e.responseStatus ?? 0]); };
   try { new PerformanceObserver(l => l.getEntries().forEach(note)).observe({ type: 'resource', buffered: true }); } catch { /* measurement only */ }
+  // top page: listen in every same-origin frame not handled yet, and tell its recorder to stand down
+  function adopt(doc) {
+    for (const f of doc.querySelectorAll('iframe,frame')) {
+      let d = null; try { d = f.contentDocument; } catch { /* another site */ }
+      const w = d && d.defaultView; if (!w) continue;
+      if (!seenDocs.has(d)) {
+        seenDocs.add(d); frames.add(w); if (active) listen(w, true);
+        try { new w.PerformanceObserver(l => l.getEntries().forEach(note)).observe({ type: 'resource', buffered: true }); } catch { /* measurement only */ }
+      }
+      try { w.dispatchEvent(new CustomEvent(SIGNAL)); } catch { /* gone */ }      // also when its scripts came after ours
+      adopt(d);
+    }
+  }
 
   // ---- field values: what changed since the previous snapshot ----
   const fields = new Map(), dirty = new Map();
@@ -80,7 +101,7 @@
     const box = x => { const r = x.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; };
     // a control drawn by another element (a transparent checkbox under a styled box): what the user sees
     let seen = c || el; for (let n = 0; n < 3 && seen && getComputedStyle(seen).opacity < 0.05; n++) seen = up(seen);
-    return { id: id(el), control: c ? id(c) : null, ...(seen && seen !== (c || el) ? { shown: id(seen) } : {}), tag: el.localName, role: (c || el).getAttribute('role') || (c || el).localName, name: nameOf(c || el), selector: selectorOf(c || el), rect: box(c || el), in_frame: window !== window.top || undefined };
+    return { id: id(el), control: c ? id(c) : null, ...(seen && seen !== (c || el) ? { shown: id(seen) } : {}), tag: el.localName, role: (c || el).getAttribute('role') || (c || el).localName, name: nameOf(c || el), selector: selectorOf(c || el), rect: box(c || el), in_frame: window !== window.top || el.ownerDocument !== document || undefined };
   }
   function targetOf(e) {
     let el = e.composedPath()[0]; if (!el || el.nodeType !== 1) el = e.target; if (!el || el.nodeType !== 1) return null;
@@ -103,7 +124,7 @@
     return { id, at: performance.now(), shot };
   }
   // where a press landed, in the page's own pixels; a frame's own pixels would not be the screen's
-  const spot = p => p && p.x !== undefined && window === window.top ? { at: [Math.round(p.x), Math.round(p.y)] } : {};
+  const spot = (p, el = p && p.el) => p && p.x !== undefined && window === window.top && !(el && el.ownerDocument !== document) ? { at: [Math.round(p.x), Math.round(p.y)] } : {};
   let actions = 0;
   function confirm(snap, kind, action) { if (!snap || snap.done) return; snap.done = true; if (kind === 'action') { actions++; lastConfirmed = { el: action && action.el, at: performance.now() }; newsLeft = 3; } if (action) delete action.el; send({ t: 'confirm', id: snap.id, kind, action }); }
   // ---- messages that disappear: an alert, status or toast that shows up after an action is captured, and belongs to the
@@ -164,7 +185,7 @@
       if (e.detail === 0 && keyed && !keyed.done && performance.now() - keyed.at < 1500) { snap = keyed; desc = describe(el); }   // Enter or Space on a control
       if (!snap || snap.done) { if (e.detail === 0 && keyed && keyed.done) return; snap = take('click'); if (e.detail) { snap.x = e.clientX; snap.y = e.clientY; } }
       desc = snap.desc || desc || describe(el);
-      const action = { type: snap === keyed ? 'key' : 'click', ...(snap === keyed ? { key: keyed.key } : spot(snap)), target: desc, el };
+      const action = { type: snap === keyed ? 'key' : 'click', ...(snap === keyed ? { key: keyed.key } : spot(snap, el)), target: desc, el };
       if (desc.control) confirm(snap, 'action', action); else judge(snap, action, 'click on an empty area');
     },
     keydown(e) {
@@ -225,18 +246,26 @@
     return { settled: !why, waiting_for: why || undefined, ms: Math.round(performance.now() - t0) };
   }
 
+  function listen(w, yes) {
+    for (const [k, f] of Object.entries(on)) {
+      f.guard ??= e => { if (active && !held) try { f(e); } catch (err) { send({ t: 'error', where: k, message: String(err && err.message || err) }); } };
+      try { if (yes) w.addEventListener(k, f.guard, { capture: true, passive: true }); else w.removeEventListener(k, f.guard, { capture: true }); } catch { /* a frame that is gone */ }
+    }
+  }
   function start(opt = {}) {
     if (active) return;
     reset();
     active = true;
-    for (const [k, f] of Object.entries(on)) { f.guard ??= e => { if (active && !held) try { f(e); } catch (err) { send({ t: 'error', where: k, message: String(err && err.message || err) }); } }; window.addEventListener(k, f.guard, { capture: true, passive: true }); }
+    if (!delegated) listen(window, true);
+    if (apart && window === window.top) adopt(document);
+    for (const w of frames) if (w.closed) frames.delete(w); else listen(w, true);
     if (opt.initial) initial();
   }
   function reset() { seq = 0; held = false; pending = keyed = lastConfirmed = news = null; sentSheets.clear(); sentRefs.clear(); dirty.clear(); fields.clear(); }   // a new recording gets every file again
   function initial() {
     if (window === window.top) settle().then(s => { if (!active || seq > 0) return; const snap = take('initial'); snap.done = true; send({ t: 'confirm', id: snap.id, kind: 'initial', settle: s }); });
   }
-  function stop() { active = false; observer.disconnect(); watched = []; if (PXC.marker) PXC.marker.close(); for (const [k, f] of Object.entries(on)) if (f.guard) window.removeEventListener(k, f.guard, { capture: true }); }
+  function stop() { active = false; observer.disconnect(); watched = []; if (PXC.marker) PXC.marker.close(); listen(window, false); for (const w of frames) listen(w, false); }
 
   PXC.recorder = { start, stop, take, confirm, send, describe, get actions() { return actions; }, hold: on => { held = on; pending = keyed = null; } };   // for content/marker.js
   chrome.runtime.onMessage.addListener((m, _s, reply) => {
@@ -245,6 +274,11 @@
     else if (m.t === 'stop') { stop(); reply(true); }
     else if (m.t === 'state' && window === window.top) { if (!active) { reply(null); return; } (m.now ? Promise.resolve(undefined) : settle()).then(s => { const snap = take(m.kind); snap.done = true; send({ t: 'confirm', id: snap.id, kind: m.kind, settle: s }).then(() => reply({ done: true })); }); return true; }
   });
+  if (apart && window === window.top) window.addEventListener(SIGNAL, e => { e.stopImmediatePropagation(); adopt(document); }, true);
+  if (apart && sameTop) {
+    window.addEventListener(SIGNAL, e => { e.stopImmediatePropagation(); if (!delegated) { delegated = true; listen(window, false); } }, true);
+    try { window.top.dispatchEvent(new CustomEvent(SIGNAL)); } catch { /* the top page has gone */ }
+  }
   // listen at once, so no early action is missed; stop if this tab is not being recorded
   start();
   send({ t: 'hello' }).then(r => { if (r && r.rec) PXC.rec = r.rec; if (!r || !r.recording) stop(); else if (r.initial) initial(); });

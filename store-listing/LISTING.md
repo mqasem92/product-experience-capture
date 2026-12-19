@@ -37,7 +37,7 @@ At most 132 characters (this one: 121).
 >
 > **Please note:** other text on a recorded screen is saved, including names and business data. Record only what you are authorized to capture, review a recording before sharing it, and pause before you look at something private.
 >
-> Works in Google Chrome and other Chromium browsers, version 120 or later, on Windows and macOS. On macOS it has been tested by hand.
+> Works in Google Chrome and other Chromium browsers, version 121 or later, on Windows and macOS. On macOS it has been tested by hand.
 
 ## Screenshots
 

@@ -17,8 +17,8 @@ Product Experience Capture records what you do in a web product, screen by scree
 
 ## Install, update, remove
 
-Works in Google Chrome, Microsoft Edge, Brave and other Chromium browsers, version 120 or later, on Windows and macOS. Not in Firefox or Safari.
-What was tested where: [Windows and macOS](COMPATIBILITY.md).
+Works in Google Chrome, Microsoft Edge, Brave and other Chromium browsers, version 121 or later, and in Firefox 153 or later, on Windows and macOS. Not in Safari.
+What was tested where: [Windows and macOS](COMPATIBILITY.md), [Firefox](COMPATIBILITY.md#firefox).
 
 ### Install from your organization's store
 
@@ -28,7 +28,9 @@ The store copy is a **separate extension** from one installed from the ZIP: each
 
 ### Install from the ZIP
 
-1. Download `product-experience-capture-<version>.zip` from the repository's Releases.
+For Chrome, Edge and Brave. Firefox has [its own ZIP](#install-in-firefox).
+
+1. Download `product-experience-capture-<version>-chromium.zip` from the repository's Releases. Up to 1.0.2 it was named `product-experience-capture-<version>.zip`; it is the same extension.
 2. Extract it to a folder that will stay where it is. The browser runs the extension from there.
    - **Windows:** right-click the ZIP, **Extract All**.
    - **Mac:** double-click the ZIP. Safari may have extracted it already.
@@ -37,13 +39,28 @@ The store copy is a **separate extension** from one installed from the ZIP: each
 5. Choose **Load unpacked** and select the folder `product-experience-capture`, the one that contains `manifest.json`.
 6. Pin the extension: the puzzle icon in the browser's toolbar, then the pin.
 
+### Install in Firefox
+
+For local use. Firefox keeps only add-ons that Mozilla has signed; this one is loaded as a temporary add-on.
+
+1. Download `product-experience-capture-<version>-firefox.zip` from the repository's Releases, and extract it to a folder that will stay where it is. Developers can use the folder `extension` of the repository instead.
+2. Open `about:debugging#/runtime/this-firefox` and choose **Load Temporary Add-on…**.
+3. Select `manifest.json` in that folder, or the ZIP file itself.
+4. Pin the extension: the puzzle icon in the toolbar, then the gear, **Pin to Toolbar**.
+
+Firefox removes a temporary add-on when it closes. **Load it again after each start of Firefox**: its recordings and settings are kept, because the add-on keeps the same identity. A recording that was running is shown as interrupted, and can be continued. Choosing **Remove** in `about:debugging` or `about:addons` deletes the recordings: save the ones you need as files first.
+
+Site access: Firefox asks on **Start recording**, as Chromium does. Sites you allowed are also listed in `about:addons` → the extension → **Permissions**.
+
 ### Update
 
 From a store: by itself. From the ZIP: by hand.
 
 1. Stop any recording.
-2. Replace the contents of the folder with those of the new ZIP.
+2. Replace the contents of the folder with those of the folder `product-experience-capture` in the new `-chromium` ZIP.
 3. Press **Reload** on the extension, on the extensions page.
+
+In Firefox: stop any recording, extract the new `-firefox` ZIP, and load its `manifest.json` with **Load Temporary Add-on…**.
 
 Your recordings, settings, allowed sites and shortcuts stay. A shortcut default you never changed may move if a new version changes it.
 

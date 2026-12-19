@@ -1,5 +1,15 @@
 CHANGES
 
+1.1.0
+- Firefox 153 or later, from its own ZIP, as a temporary add-on for local use: load it again
+  after each start of Firefox. Recordings and settings are kept; Remove deletes them.
+- Chromium browsers now need version 121 or later (was 120). Two ZIPs, one for Chromium browsers
+  and one for Firefox, made from the same files. Installed from the Chromium ZIP, it is the same
+  extension as before: your recordings stay.
+- Screens in Firefox keep closed shadow DOM, and an action inside a frame of the same site keeps
+  the whole page, as in Chromium browsers.
+- Saved files name the browser correctly in Firefox. The .pxcap format is unchanged.
+
 1.0.2
 - "Include related sites" is now off unless you switch it on (Settings). The browser then asks
   only for the site you record, for example app.example.com, and no longer for everything under

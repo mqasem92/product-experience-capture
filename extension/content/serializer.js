@@ -161,10 +161,12 @@
   const SKIP = new Set(['script', 'noscript', 'base', 'meta', 'object', 'embed', 'template', 'source', 'track']);
   const CAN_HOST = /-|^(article|aside|blockquote|body|div|footer|h[1-6]|header|main|nav|p|section|span)$/;
   const noRoot = new WeakSet();            // plain elements asked once: the question is slow, and they rarely get a closed root later
+  // closed roots: Chromium's chrome.dom.openOrClosedShadowRoot(el); in Firefox a property of the element, seen only by extensions
+  const closedRoot = globalThis.chrome?.dom?.openOrClosedShadowRoot ? el => chrome.dom.openOrClosedShadowRoot(el) : el => el.openOrClosedShadowRoot || null;
   const shadowOf = el => {
     if (el.shadowRoot) return el.shadowRoot;
-    if (noRoot.has(el) || !CAN_HOST.test(el.localName) || !globalThis.chrome?.dom?.openOrClosedShadowRoot) return null;
-    let r = null; try { r = chrome.dom.openOrClosedShadowRoot(el); } catch { /* not a host */ }
+    if (noRoot.has(el) || !CAN_HOST.test(el.localName)) return null;
+    let r = null; try { r = closedRoot(el); } catch { /* not a host */ }
     if (!r && !el.localName.includes('-')) noRoot.add(el);
     return r;
   };

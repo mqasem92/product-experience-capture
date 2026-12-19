@@ -34,7 +34,7 @@ The same rule is in [CLAUDE.md](../CLAUDE.md), so that Claude Code sessions foll
 | A permission, or what is saved or masked | [Security](SECURITY.md) |
 | Speed or memory | [Performance](PERFORMANCE.md) |
 | A test added or removed | [Testing](TESTING.md) |
-| A system or browser | [Windows and macOS](COMPATIBILITY.md) |
+| A system or browser | [Windows, macOS and Firefox](COMPATIBILITY.md) |
 | A choice between real alternatives | [Decisions](DECISIONS.md) |
 | A limit found or lifted | [README](../README.md#known-limitations) |
 | What the interface looks like or says, or what it does in a store's words | [Store listing](../store-listing/LISTING.md); its screenshots made again (`node scripts/store-screenshots.js`) |
@@ -52,7 +52,7 @@ npx playwright install chromium    # the browser the tests use
 npm run test:unit                  # seconds: is everything in place?
 ```
 
-**Load the extension:** `chrome://extensions`, Developer mode, **Load unpacked**, select the folder `extension`.
+**Load the extension:** `chrome://extensions`, Developer mode, **Load unpacked**, select the folder `extension`. In Firefox: `about:debugging#/runtime/this-firefox`, **Load Temporary Add-on…**, select `extension/manifest.json`; **Reload** there after a change. Its background script: **Inspect** on the same page.
 
 > The development copy has the same identity as the released one. Load only one of them per browser profile. A separate profile keeps your own recordings out of it.
 
@@ -89,7 +89,7 @@ Where to start reading: the comment at the top of `background/worker.js`, then `
 
 | Never | Because |
 |---|---|
-| Change `key` in the manifest | It is the extension's identity; recordings belong to it |
+| Change `key` or `browser_specific_settings.gecko.id` in the manifest | It is the extension's identity in Chromium, and in Firefox; recordings belong to it |
 | Change a store's shape without a migration | Recordings must survive updates |
 | Do work in `pointerdown` beyond the snapshot | It delays the user's click; the limit is 50 ms |
 | Change the order of the content scripts | The toolbar must come before the recorder |

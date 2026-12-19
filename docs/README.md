@@ -1,6 +1,6 @@
 # Documentation
 
-Describes version **1.0.2**. The project is in maintenance: see the [documentation rule](DEVELOPMENT.md#definition-of-done).
+Describes version **1.1.0**. The project is in maintenance: see the [documentation rule](DEVELOPMENT.md#definition-of-done).
 
 ## Use it
 
@@ -26,7 +26,7 @@ Describes version **1.0.2**. The project is in maintenance: see the [documentati
 | [Development](DEVELOPMENT.md) | How do I set up, change and debug it safely? When is a change done? |
 | [Testing](TESTING.md) | Which tests do I run for which change? What was validated? |
 | [Performance](PERFORMANCE.md) | How fast is it, what are the limits, where does it deviate? |
-| [Windows and macOS](COMPATIBILITY.md) | What works where, and how do we know? |
+| [Windows, macOS and Firefox](COMPATIBILITY.md) | What works where, and how do we know? |
 | [Releasing](RELEASING.md) | How do I publish a version? |
 
 Elsewhere: [project overview and known limitations](../README.md), [rules for Claude Code](../CLAUDE.md),

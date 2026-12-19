@@ -57,7 +57,7 @@ The full address of a file that failed to download stays in IndexedDB, because i
 
 Recordings are kept until the user deletes them: nothing is deleted by itself. Removing the extension deletes them all.
 
-**Identity.** The manifest's `key` fixes the identity of the copy installed from the ZIP. A store gives its copy another identity (the store's ZIP has no `key`), so the two copies do not share recordings ([moving](USER-GUIDE.md#install-from-your-organizations-store)). Store copies update by themselves.
+**Identity.** The manifest's `key` fixes the identity of the copy installed from the ZIP. A store gives its copy another identity (the store's ZIP has no `key`), so the two copies do not share recordings ([moving](USER-GUIDE.md#install-from-your-organizations-store)). Store copies update by themselves. In Firefox the identity is `browser_specific_settings.gecko.id`; recordings stay when the temporary add-on is loaded again, and are deleted when it is removed.
 
 Incognito: the extension works there only if the user allows it in the browser. The manifest does not ask for separate storage, so such a recording is kept with the ordinary ones. Established from the code; incognito was tested by simulation only.
 
