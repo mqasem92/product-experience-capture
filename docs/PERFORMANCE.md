@@ -33,7 +33,8 @@ Long recording and export were not repeated for 1.0.0 and 1.0.1: their code did 
 
 | Deviation | Measured | Status |
 |---|---|---|
-| **Edge is at the click limit** | Final 1.0.0 run, computer in use: p95 53, 51 and 73 ms. Idle, earlier: 40–49 ms | Accepted for 1.0.0 |
+| **Edge is at the click limit** | Final 1.0.0 run, computer in use: p95 53, 51 and 73 ms. Idle, earlier: 40–49 ms | Accepted for 1.0.0 and 1.1.0 |
+| **Edge and Brave over it for 1.1.0** | p95 Edge 66–103, Brave 52–58 ms, with the CPU about 10 % busy. 1.0.2, alternating on the same computer that day, was as slow ([record](TESTING.md#validation-record)) | Accepted for 1.1.0: not caused by the change |
 | **A busy computer exceeds it in every browser** | 195–300 ms at 60–90 % load. For 1.0.0, Chromium failed at 59–73 ms, then passed at 44 ms when the computer was quieter | Accepted. The same code in 0.3.4 and 1.0.0 slowed alike |
 | **213 screens use more than 200 MB** | up to 225 MB above idle | Accepted; the limit is for 71 screens |
 

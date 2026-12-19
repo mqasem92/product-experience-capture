@@ -6,7 +6,7 @@ as it was when you acted, what you did, and what you marked as important, and sa
 Screens are kept as page content (HTML, styles, images, fonts), not as video or pictures, so a recording can be turned into
 something else later. Recordings stay on your computer; the only requests the extension makes are for the files the recorded pages show.
 
-Version 1.0.2, in maintenance. **[All documentation](docs/README.md)**
+Version 1.1.0, in maintenance. **[All documentation](docs/README.md)**
 
 | I want to… | |
 |---|---|
@@ -32,10 +32,10 @@ Version 1.0.2, in maintenance. **[All documentation](docs/README.md)**
 | Browser | |
 |---|---|
 | Chromium | Tested automatically for every release |
-| Microsoft Edge, Brave | Tested automatically for full releases, last 1.0.0 |
+| Microsoft Edge, Brave | Tested automatically for full releases, last 1.1.0 |
 | Google Chrome | Supported. Chrome does not let tests load extensions, so it is checked by hand |
 | Vivaldi, Opera, other Chromium browsers | Expected to work, not tested |
-| Firefox | From the same folder, as a temporary add-on, for local use. Smoke-tested; the automated tests run in Chromium only ([details](docs/COMPATIBILITY.md#firefox)) |
+| Firefox | Its own ZIP, as a temporary add-on, for local use. Tested by hand by the owner and by script; the automated tests run in Chromium only ([details](docs/COMPATIBILITY.md#firefox)) |
 
 Chromium 121 or later, Firefox 153 or later, on Windows and macOS. Not for Safari.
 

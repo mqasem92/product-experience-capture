@@ -91,25 +91,26 @@ Google Chrome, permission questions, real shortcuts, the look of real products, 
 
 ### Latest
 
-| | 1.0.0: full regression | 1.0.1: focused | 1.0.2: full |
-|---|---|---|---|
-| Date | 2026-12-11 | 2026-12-11 | 2026-12-17 |
-| On | The release ZIP | The release ZIP, from a fresh clone | The store ZIP and the ordinary ZIP, as packaging extracts them. In the working folder, not a fresh clone (the changes are not committed yet) |
-| Chromium | 60 of 60 | 49 of 49: `css`, `package`, `platform` ×2, `tabs`, `refine`, `capture`, `toolbar`, `session` | Store ZIP 61 of 61 (the fixed-identity test does not apply to it). Ordinary ZIP 61 of 62: see the finding below. Unit 7 of 7 |
-| Edge | 60 of 60 | Not run | Store ZIP 61 of 61 |
-| Brave | 60 of 60 | Not run | Store ZIP 61 of 61 |
-| Click delay (p95, limit 50 ms) | Chromium 44, Brave 31, **Edge 51–73: over, accepted** | Chromium 28 | Store ZIP, first try each: Chromium 21, Edge 28, Brave 21. Ordinary ZIP: not reached |
-| Update | From 0.3.0: recordings and theme kept | From 1.0.0: recordings, settings and own shortcuts kept | The upgrade test passed on the ordinary ZIP (earlier focused run). Not by hand. A store copy is a new installation |
-| Fresh clone | Installs, tests and packages by itself | The same | Not done |
-| Packaging | | | Both ZIPs built repeatedly, same bytes. Store ZIP: `manifest.json` at the top, no `key`, `author` set. The scan still refused an address planted in a copy, and the author's address outside the manifest |
-| New test | | | Related sites off by default (`fidelity`): failed before the change, passes after |
-| Screenshots | | | Five, 1280×800, invented product; looked at |
-| Google Chrome | By hand, by the owner | Accepted by the owner | Not yet by hand for 1.0.2 |
-| Mac | Not run | Not run; [simulated and read](COMPATIBILITY.md#how-we-know) | **By hand, by the owner: worked** (reported 2026-12-17; macOS version, browser and extension version not recorded). Automated tests not run on a Mac |
+| | 1.0.0: full regression | 1.0.1: focused | 1.0.2: full | 1.1.0: full |
+|---|---|---|---|---|
+| Date | 2026-12-11 | 2026-12-11 | 2026-12-17 | 2026-12-19 |
+| On | The release ZIP | The release ZIP, from a fresh clone | The store ZIP and the ordinary ZIP, as packaging extracts them. In the working folder, not a fresh clone (the changes are not committed yet) | Both ZIPs, from a fresh clone of the release commit, as packaging extracts them |
+| Chromium | 60 of 60 | 49 of 49: `css`, `package`, `platform` ×2, `tabs`, `refine`, `capture`, `toolbar`, `session` | Store ZIP 61 of 61 (the fixed-identity test does not apply to it). Ordinary ZIP 61 of 62: see the finding below. Unit 7 of 7 | Chromium ZIP 62 of 62. Unit 7 of 7 |
+| Edge | 60 of 60 | Not run | Store ZIP 61 of 61 | 62 of 62 |
+| Brave | 60 of 60 | Not run | Store ZIP 61 of 61 | 62 of 62 |
+| Click delay (p95, limit 50 ms) | Chromium 44, Brave 31, **Edge 51–73: over, accepted** | Chromium 28 | Store ZIP, first try each: Chromium 21, Edge 28, Brave 21. Ordinary ZIP: not reached | Chromium 54, then 48. **Edge 66–103 and Brave 52–58: over, accepted**; 1.0.2 was as slow on the same computer (below) |
+| Update | From 0.3.0: recordings and theme kept | From 1.0.0: recordings, settings and own shortcuts kept | The upgrade test passed on the ordinary ZIP (earlier focused run). Not by hand. A store copy is a new installation | The upgrade test passed in each Chromium browser. Firefox: a newer copy loaded over the ZIP kept its recording |
+| Fresh clone | Installs, tests and packages by itself | The same | Not done | Installs, tests and packages by itself |
+| Packaging | | | Both ZIPs built repeatedly, same bytes. Store ZIP: `manifest.json` at the top, no `key`, `author` set. The scan still refused an address planted in a copy, and the author's address outside the manifest | Built twice, same bytes. Code files equal the commit's; only `manifest.json` and the three text files differ. Chromium ZIP: `key` kept, nothing of Firefox. Firefox ZIP: gecko id kept, no `key`. With Firefox refusing any manifest that warns, the Firefox ZIP loaded, as a ZIP and extracted; the shared manifest was refused (`Warning processing key`), and so was the Chromium ZIP. A planted address was refused. The store ZIP still builds without `key` |
+| New test | | | Related sites off by default (`fidelity`): failed before the change, passes after | None: Playwright cannot load extensions in Firefox; [run there by script](COMPATIBILITY.md#firefox) |
+| Screenshots | | | Five, 1280×800, invented product; looked at | |
+| Google Chrome | By hand, by the owner | Accepted by the owner | Not yet by hand for 1.0.2 | Not by hand for 1.1.0 |
+| Firefox | | | | **By hand, by the owner, on a real product: worked** (2026-12-19, from the folder `extension`) |
+| Mac | Not run | Not run; [simulated and read](COMPATIBILITY.md#how-we-know) | **By hand, by the owner: worked** (reported 2026-12-17; macOS version, browser and extension version not recorded). Automated tests not run on a Mac | Not run |
 
 **Finding, 1.0.2, accepted by the owner as a [known limitation](../README.md#known-limitations), not yet explained:** in the ordinary ZIP's packaging run, *tabs the user switches to or opens join…* (`tabs.test.js`) lost one action: the click in a new tab the user opens and uses at once (`t3`, "fresh"). The tab itself joined; only that immediate click was missing. The test then passed 5 times of 5 on that ZIP, alone, and 3 times of 3 on the store ZIP, which has the same code: 1 failure in 10 runs. The tab code did not change in 1.0.2, so the cause predates it; it was not reproduced, and not tried under load. It resembles the 0.3.3 loss of a joining tab's actions ([History](HISTORY.md#bugs-worth-remembering)). The ordinary ZIP was therefore built with `--no-tests`; its extension files equal the store ZIP's apart from the manifest's `key` and `author`.
 
-The 60 exclude the click-delay test, which is measured apart. For 1.0.0 the packaging command stopped at Edge's click delay; the owner waived it, and the remaining checks were run one by one. 1.0.1 was packaged with `--no-tests`, and its tests run separately on the ZIP.
+The 60 exclude the click-delay test, which is measured apart. For 1.0.0 the packaging command stopped at Edge's click delay; the owner waived it, and the remaining checks were run one by one. 1.0.1 was packaged with `--no-tests`, and its tests run separately on the ZIP. For 1.1.0 the packaging command stopped at Edge's click delay, after Chromium and Edge had passed every other test. Run alternately on the same computer the same day, 1.0.2 and 1.1.0 were equally slow: Edge median 58–69 against 58–66 ms, Brave 42–46 against 43–64 ms, over the limit every time. The owner accepted it; Brave's tests and the ZIPs were then checked one by one, and the ZIPs were built with `--no-tests`.
 
 ### By subject
 

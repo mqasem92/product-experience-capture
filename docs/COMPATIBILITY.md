@@ -60,7 +60,9 @@ The folder `extension` loads in Firefox 153 or later (`strict_min_version`), and
 | Firefox closed and the add-on loaded again: the same identity, recordings and settings kept | Run |
 | Firefox closed during a recording: shown as interrupted afterwards, and continued | Run |
 | Click delay | Run on small test pages only (35 ms at most); **not measured on a heavy page** |
-| Permission questions, the window opening by itself on a site not allowed, real shortcuts, popup, Recordings page, preview, saving a file, a real product | **Open**: by hand ([how](USER-GUIDE.md#install-in-firefox)) |
+| Permission questions, the window opening by itself on a site not allowed, real shortcuts, popup, Recordings page, preview, saving a file | **Open** beyond the owner's test: by hand ([how](USER-GUIDE.md#install-in-firefox)) |
+| The release's `-firefox` ZIP: loads with Firefox refusing any manifest that warns; a newer copy loaded over it keeps the recordings | Run (the shared manifest is refused that way: `key`) |
+| A real product, from the folder `extension` | **By hand, by the owner: worked** (2026-12-19) |
 | macOS | **Open** |
 
 ## Differences
